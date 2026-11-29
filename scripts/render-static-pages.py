@@ -319,7 +319,7 @@ def render_travel_teaser_cams(checkpoints, location_key, title, target_ids):
     return "".join(cards)
 
 
-def render_travel_advisor(traffic):
+def render_travel_advisor(traffic, weather=None):
     if not traffic or "woodlands" not in traffic or "tuas" not in traffic:
         return '<p class="loading-state">Comparing Woodlands &amp; Tuas traffic…</p>'
     w = traffic["woodlands"]
@@ -341,6 +341,34 @@ def render_travel_advisor(traffic):
         next_adv = f" · Next AI scan ~{h12}:{next_dt.strftime('%M')} {ampm}"
     except Exception:
         next_adv = ""
+
+    def rough(val):
+        n = max(0, int(round(val or 0)))
+        if n == 0:
+            return "0"
+        if n < 10:
+            return "&lt;10"
+        if n < 20:
+            return "~10+"
+        if n < 100:
+            return f"~{(n // 10) * 10}+"
+        return f"~{(n // 20) * 20}+"
+
+    sg_rain = ((weather or {}).get("sg_rain") or {}).get("data") or {}
+    forecasts = {
+        str(r.get("area") or ""): str(r.get("forecast") or "Partly Cloudy").lower()
+        for r in (sg_rain.get("forecasts") or [])
+    }
+    sg_psi = (((weather or {}).get("sg_psi") or {}).get("data") or {})
+    psi_readings = (sg_psi.get("readings") or {}).get("psi_twenty_four_hourly") or {}
+
+    w_fc = html.escape(forecasts.get("Woodlands", "partly cloudy"))
+    t_fc = html.escape(forecasts.get("Tuas", "partly cloudy"))
+    w_psi_val = psi_readings.get("north")
+    t_psi_val = psi_readings.get("west")
+    w_psi_str = f"PSI {w_psi_val} ({psi_band(w_psi_val)})" if isinstance(w_psi_val, (int, float)) else "PSI Good"
+    t_psi_str = f"PSI {t_psi_val} ({psi_band(t_psi_val)})" if isinstance(t_psi_val, (int, float)) else "PSI Good"
+
     return f"""<div class="ai-traffic-head">
       <div>
         <span class="ai-traffic-kicker">AI Crossing Advisor · Towards JB &amp; Return</span>
@@ -351,18 +379,20 @@ def render_travel_advisor(traffic):
     <div class="travel-advisor-grid">
       <div class="travel-route-box{w_cls}">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Status: <strong>{html.escape(str(w.get("status") or "—"))}</strong> ({int(w.get("total_vehicles") or 0)} vehicles detected)</span>
-        <span>Towards JB: {w_jb} ({html.escape(str(w.get("towards_jb_status") or "—"))}) · Towards SG: {int(w.get("towards_sg") or 0)} ({html.escape(str(w.get("towards_sg_status") or "—"))})</span>
+        <span>Status: <strong>{html.escape(str(w.get("status") or "—"))}</strong> ({rough(w.get("total_vehicles"))} est.)</span>
+        <span>Towards JB: {html.escape(str(w.get("towards_jb_status") or "—"))} ({rough(w_jb)}) · Towards SG: {html.escape(str(w.get("towards_sg_status") or "—"))} ({rough(w.get("towards_sg"))})</span>
+        <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: {w_fc} · North {html.escape(w_psi_str)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
       <div class="travel-route-box{t_cls}">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>Status: <strong>{html.escape(str(t.get("status") or "—"))}</strong> ({int(t.get("total_vehicles") or 0)} vehicles detected)</span>
-        <span>Towards JB: {t_jb} ({html.escape(str(t.get("towards_jb_status") or "—"))}) · Towards SG: {int(t.get("towards_sg") or 0)} ({html.escape(str(t.get("towards_sg_status") or "—"))})</span>
+        <span>Status: <strong>{html.escape(str(t.get("status") or "—"))}</strong> ({rough(t.get("total_vehicles"))} est.)</span>
+        <span>Towards JB: {html.escape(str(t.get("towards_jb_status") or "—"))} ({rough(t_jb)}) · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({rough(t.get("towards_sg"))})</span>
+        <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: {t_fc} · West {html.escape(t_psi_str)}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">Comparison uses live YOLOX road-camera vehicle density. Indoor immigration hall queues and JB CIQ counters can still vary independently.</p>"""
+    <p class="ai-traffic-disclaimer">Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ.</p>"""
 
 
 def render_news_static(news_data):
@@ -1297,10 +1327,12 @@ def main():
     for filename, location_key in (("woodlands-checkpoint.html", "woodlands"), ("tuas-checkpoint.html", "tuas")):
         cameras = checkpoints.get(location_key) or []
         set_camera_preload(filename, cameras[0].get("image") if cameras else "")
+    weather_path = DATA / "weather.json"
+    weather = json.loads(weather_path.read_text(encoding="utf-8")) if weather_path.exists() else {}
     if traffic:
         replace_static_block("travel.html", "AI-WOODLANDS", render_checkpoint_ai(traffic, "woodlands"))
         replace_static_block("travel.html", "AI-TUAS", render_checkpoint_ai(traffic, "tuas"))
-        replace_static_block("travel.html", "TRAVEL-ADVISOR", render_travel_advisor(traffic))
+        replace_static_block("travel.html", "TRAVEL-ADVISOR", render_travel_advisor(traffic, weather=weather))
     replace_static_block("travel.html", "TRAVEL-WOODLANDS-CAMS", render_travel_teaser_cams(checkpoints, "woodlands", "Woodlands Checkpoint", ["2701", "2702"]))
     replace_static_block("travel.html", "TRAVEL-TUAS-CAMS", render_travel_teaser_cams(checkpoints, "tuas", "Tuas Checkpoint", ["4703", "4713"]))
     replace_static_block("singapore-petrol-prices.html", "PETROL", render_petrol(petrol))
@@ -1378,8 +1410,6 @@ def main():
         "news": date_only(optional["news"].get("last_updated")),
         "pools": date_only(optional["pools"].get("last_updated")),
     }
-    weather_path = DATA / "weather.json"
-    weather = json.loads(weather_path.read_text(encoding="utf-8")) if weather_path.exists() else {}
     replace_static_block("travel.html", "TRAVEL-BRIEFING", render_travel_briefing(checkpoints, traffic, weather))
     cameras_count = int((optional.get("speed_cameras") or {}).get("count") or len((optional.get("speed_cameras") or {}).get("cameras") or []) or 100)
     replace_static_block(

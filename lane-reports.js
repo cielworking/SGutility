@@ -54,7 +54,7 @@
     var fcWidth = activeStats.total > 0 ? activeStats.fc_pct : 0;
     var latestHtml = lane.latest
       ? "Latest: <strong>" + escapeHtml(lane.latest.code) + "</strong> · " + escapeHtml(formatSgtTime(lane.latest.ts))
-      : "No reports yet today · Be the first to update safely";
+      : "No reports today · Tap below to update";
 
     return (
       '<article class="lr-card" data-lane="' + escapeHtml(laneId) + '">' +

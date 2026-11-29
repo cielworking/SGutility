@@ -1655,6 +1655,22 @@ function updateTravelBriefing(force = false) {
       const pm25Map = pm25Item?.readings?.pm25_one_hourly || {};
       const airClock = shortClockSgt(psiItem?.timestamp || pm25Item?.timestamp);
 
+      window.__travelAdvisorWeather = {
+        woodlands: {
+          mm: wMm,
+          fc: wFc || "partly cloudy",
+          psi: psiMap.north,
+          reg: "North",
+        },
+        tuas: {
+          mm: tMm,
+          fc: tFc || "partly cloudy",
+          psi: psiMap.west,
+          reg: "West",
+        },
+      };
+      paintAdvisorWeatherPills();
+
       [
         ["woodlands", "north", "North Singapore"],
         ["tuas", "west", "West Singapore"],
@@ -1668,6 +1684,22 @@ function updateTravelBriefing(force = false) {
       });
     });
   }
+}
+
+function advisorWeatherLine(locKey, fallbackText) {
+  const info = window.__travelAdvisorWeather?.[locKey];
+  if (!info) return fallbackText;
+  const rainPart = info.mm > 0 ? `Rain now (${info.mm.toFixed(1)} mm) · 2hr: ${info.fc}` : `No rain now · 2hr: ${info.fc}`;
+  const psiPart = typeof info.psi === "number" ? `${info.reg} PSI ${info.psi} (${psiBandLabel(info.psi)})` : `${info.reg} PSI Good`;
+  return `${rainPart} · ${psiPart}`;
+}
+
+function paintAdvisorWeatherPills() {
+  ["woodlands", "tuas"].forEach(locKey => {
+    const pill = document.querySelector(`[data-advisor-weather="${locKey}"]`);
+    if (!pill || !window.__travelAdvisorWeather?.[locKey]) return;
+    pill.textContent = advisorWeatherLine(locKey, pill.textContent);
+  });
 }
 
 function formatNextAiScan(isoStr, intervalMins = 15) {
@@ -1705,6 +1737,10 @@ function renderTravelAdvisor() {
 
   const nextAdv = formatNextAiScan(checkpointTraffic.last_updated, 15);
   const nextAdvTxt = nextAdv ? ` · Next AI scan ~${escapeHtml(nextAdv)}` : "";
+  const prevWWeather = advisor.querySelector('[data-advisor-weather="woodlands"]')?.textContent || "2hr outlook: partly cloudy · North PSI Good";
+  const prevTWeather = advisor.querySelector('[data-advisor-weather="tuas"]')?.textContent || "2hr outlook: partly cloudy · West PSI Good";
+  const wWeatherLine = advisorWeatherLine("woodlands", prevWWeather);
+  const tWeatherLine = advisorWeatherLine("tuas", prevTWeather);
 
   advisor.innerHTML = `
     <div class="ai-traffic-head">
@@ -1719,12 +1755,14 @@ function renderTravelAdvisor() {
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
         <span>Status: <strong>${escapeHtml(w.status || "—")}</strong> (${formatRoughCount(wTotal)} est.)</span>
         <span>Towards JB: ${escapeHtml(w.towards_jb_status || "—")} (${formatRoughCount(wJb)}) · Towards SG: ${escapeHtml(w.towards_sg_status || "—")} (${formatRoughCount(w.towards_sg)})</span>
+        <span class="travel-route-weather" data-advisor-weather="woodlands">${escapeHtml(wWeatherLine)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
       <div class="travel-route-box${tClass}">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
         <span>Status: <strong>${escapeHtml(t.status || "—")}</strong> (${formatRoughCount(tTotal)} est.)</span>
         <span>Towards JB: ${escapeHtml(t.towards_jb_status || "—")} (${formatRoughCount(tJb)}) · Towards SG: ${escapeHtml(t.towards_sg_status || "—")} (${formatRoughCount(t.towards_sg)})</span>
+        <span class="travel-route-weather" data-advisor-weather="tuas">${escapeHtml(tWeatherLine)}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>

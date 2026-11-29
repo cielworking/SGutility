@@ -6492,6 +6492,13 @@ kbd, code, pre {
 
 @media (max-width: 780px) {
   .lr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@media (max-width: 340px) {
+  .lr-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -8216,19 +8223,185 @@ kbd, code, pre {
     font-size: 0.8rem;
   }
 
-  /* Mirror desktop 2-column KPI & camera grids on phones (>= 350px) */
+  /* Mirror desktop 2-column KPI, Lane Reports (2x2) & camera grids on phones (>= 350px) */
   .summary-grid,
   .parking-summary-grid,
-  .checkpoint-grid {
+  .checkpoint-grid,
+  .lr-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
+
+  /* Compact 2x2 Mobile Lane Report Cards (Woodlands Left/Right + Tuas Left/Right) */
+  .lr-card {
+    padding: 12px 10px !important;
+    gap: 9px;
+  }
+
+  .lr-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .lr-lane-title {
+    font-size: 0.9rem;
+    line-height: 1.22;
+  }
+
+  .lr-zone-tag {
+    font-size: 0.7rem;
+    margin-top: 1px;
+  }
+
+  .lr-badge {
+    font-size: 0.69rem;
+    padding: 3px 8px;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .lr-meter-meta {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.7rem;
+  }
+
+  .lr-latest {
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .lr-breakdown {
+    padding: 6px 8px;
+    font-size: 0.71rem;
+  }
+
+  .lr-breakdown summary {
+    min-height: 32px;
+    padding: 2px 0;
+    font-size: 0.71rem;
+  }
+
+  .lr-breakdown-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .lr-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .lr-btn {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 0.74rem;
+  }
+
+  .lr-btn kbd {
+    font-size: 0.68rem;
+    padding: 1px 5px;
+  }
+}
+
+/* Travel Hub Unified Layout: Inline Weather Pill, Section Divider & Collapsible Conditions Drawer */
+.travel-route-weather {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 10px;
+  margin: 2px 0;
+  border-radius: 8px;
+  border: 1px solid var(--wf-rule);
+  background: var(--wf-paper-2);
+  color: var(--wf-ink-2);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+:root[data-theme="dark"] .travel-route-weather {
+  background: oklch(18% 0.015 268 / 0.85);
+  border-color: oklch(100% 0 0 / 0.10);
+  color: var(--wf-ink-2);
+}
+
+.sga-hub-divider {
+  height: 1px;
+  margin: 22px 0;
+  background: var(--wf-rule);
+  border: 0;
+}
+
+.sga-conditions-drawer {
+  margin-top: 18px;
+  border: 1px solid var(--wf-rule);
+  border-radius: 14px;
+  background: var(--wf-paper-3);
+  overflow: hidden;
+}
+
+:root[data-theme="dark"] .sga-conditions-drawer {
+  background: oklch(21% 0.016 268 / 0.75);
+  border-color: oklch(100% 0 0 / 0.10);
+}
+
+.sga-conditions-summary {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 13px 16px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--wf-ink);
+  transition: background-color 150ms ease;
+}
+
+.sga-conditions-summary::-webkit-details-marker {
+  display: none;
+}
+
+.sga-conditions-summary:hover {
+  background: var(--brand-soft);
+}
+
+.sga-conditions-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--wf-rule);
+  background: var(--wf-paper);
+  color: var(--wf-cobalt);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:root[data-theme="dark"] .sga-conditions-toggle {
+  background: oklch(100% 0 0 / 0.06);
+  border-color: oklch(100% 0 0 / 0.14);
+  color: var(--dusk-periwinkle-hi);
+}
+
+.sga-conditions-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--wf-rule);
 }
 
 @media (max-width: 350px) {
   .summary-grid,
   .parking-summary-grid,
-  #coeResult {
+  #coeResult,
+  .lr-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }

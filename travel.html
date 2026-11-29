@@ -141,14 +141,8 @@
         <a class="detail-link" href="/guides/causeway-year-end-school-holidays.html">Holiday timing guide →</a>
       </div>
 
-      <section class="surface-card specialist-data-card sga-hub-card" data-hub-tabs aria-label="Live Woodlands and Tuas Crossing Hub">
-        <div class="sga-hub-tabs" role="tablist" aria-label="Live crossing views">
-          <button type="button" class="sga-hub-tab" role="tab" aria-selected="true" data-tab-target="advisor">Which Crossing</button>
-          <button type="button" class="sga-hub-tab" role="tab" aria-selected="false" tabindex="-1" data-tab-target="lane-reports">Lane Reports (FC)</button>
-          <button type="button" class="sga-hub-tab" role="tab" aria-selected="false" tabindex="-1" data-tab-target="conditions">Conditions &amp; Rain</button>
-        </div>
-
-        <div class="sga-hub-panel" role="tabpanel" data-tab-panel="advisor">
+      <section class="surface-card specialist-data-card sga-hub-card" aria-label="Live Woodlands and Tuas Crossing Hub">
+        <div class="sga-hub-panel">
           <div class="section-header section-header-row">
             <div class="section-title">
               <div>
@@ -172,36 +166,33 @@
     <div class="travel-advisor-grid">
       <div class="travel-route-box">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Status: <strong>Heavy</strong> (177 vehicles detected)</span>
-        <span>Towards JB: 117 (Heavy) · Towards SG: 60 (Heavy)</span>
+        <span>Status: <strong>Heavy</strong> (~120+ est.)</span>
+        <span>Towards JB: Heavy (~60+) · Towards SG: Heavy (~60+)</span>
+        <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: light rain · North PSI 39 (Good)</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
       <div class="travel-route-box is-recommended">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>Status: <strong>Heavy</strong> (77 vehicles detected)</span>
-        <span>Towards JB: 22 (Moderate) · Towards SG: 55 (Heavy)</span>
+        <span>Status: <strong>Heavy</strong> (~90+ est.)</span>
+        <span>Towards JB: Heavy (~60+) · Towards SG: Heavy (~30+)</span>
+        <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: light rain · West PSI 26 (Good)</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">Comparison uses live YOLOX road-camera vehicle density. Indoor immigration hall queues and JB CIQ counters can still vary independently.</p>
+    <p class="ai-traffic-disclaimer">Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ.</p>
 <!-- STATIC:TRAVEL-ADVISOR:END -->
           </div>
-        </div>
 
-        <div class="sga-hub-panel" role="tabpanel" data-tab-panel="lane-reports" hidden>
+          <div class="sga-hub-divider" role="separator"></div>
+
           <div class="lane-reports-section" data-lane-reports="all" aria-label="Anonymous live Woodlands and Tuas lane inspection reports"></div>
-        </div>
 
-        <div class="sga-hub-panel" role="tabpanel" data-tab-panel="conditions" hidden>
-          <div class="section-header">
-            <div class="section-title">
-              <div>
-                <p class="eyebrow">Live Crossing Conditions</p>
-                <h2>Checkpoint Traffic, Rain, Air Quality &amp; Holiday Briefing</h2>
-              </div>
-            </div>
-          </div>
-          <div data-travel-briefing>
+          <details class="sga-conditions-drawer">
+            <summary class="sga-conditions-summary">
+              <span>More crossing details: Rain gauges, PSI air quality, Holiday peaks &amp; Google Maps traffic</span>
+              <span class="sga-conditions-toggle">View details ▾</span>
+            </summary>
+            <div class="sga-conditions-body" data-travel-briefing>
           <!-- STATIC:TRAVEL-BRIEFING:START -->
 <div class="cp-briefing-grid"><article class="cp-briefing-card" data-briefing-card="woodlands">
           <h3>Woodlands Checkpoint · Causeway</h3>
@@ -261,7 +252,8 @@
           </ul>
         </article></div>
 <!-- STATIC:TRAVEL-BRIEFING:END -->
-          </div>
+            </div>
+          </details>
         </div>
       </section>
 
