@@ -61,10 +61,10 @@ CAMERA_ZONES = {
             # Lower/left viaduct & curved ramp (hugging deck, excluding sea/piers): bikes & vehicles towards JB
             "towards_jb": [(0, 0), (185, 0), (700, 175), (1320, 420), (1760, 580), (1720, 880), (1160, 950), (750, 920), (200, 1040), (0, 1040), (0, 680), (650, 480), (680, 350), (0, 130)],
         },
-        # Weekday morning contraflow (05:00-10:00 SGT): orange cones split the viaduct so outer/middle lanes carry JB->SG traffic
+        # Weekday morning & coned contraflow: orange cones split the viaduct so outer/middle lanes carry JB->SG traffic
         "contraflow_zones": {
-            "towards_sg": [(185, 0), (1920, 0), (1920, 860), (1760, 840), (1620, 725), (1320, 555), (1020, 415), (720, 285), (460, 185), (185, 65)],
-            "towards_jb": [(0, 0), (185, 0), (185, 65), (460, 185), (720, 285), (1020, 415), (1320, 555), (1620, 725), (1760, 840), (1720, 880), (1160, 950), (750, 920), (200, 1040), (0, 1040), (0, 680), (650, 480), (680, 350), (0, 130)],
+            "towards_sg": [(185, 0), (1920, 0), (1920, 860), (1760, 840), (1560, 745), (1320, 565), (1020, 415), (720, 285), (460, 185), (185, 65)],
+            "towards_jb": [(0, 0), (185, 0), (185, 65), (460, 185), (720, 285), (1020, 415), (1320, 565), (1560, 745), (1760, 840), (1720, 880), (1160, 950), (750, 920), (200, 1040), (0, 1040), (0, 680), (650, 480), (680, 350), (0, 130)],
         },
     },
     "4713": {
@@ -130,6 +130,52 @@ TUAS_4703_CONTRAFLOW_WEDGE = [
     (260, 115),
 ]
 
+# Daytime diagonal cone & red/white water-barrier corridor on Camera 4703 (1920x1069 space),
+# split into 4 sequential segments from upper-mid viaduct (x=740) down to the barrier mouth (x=1685).
+# Requires warm orange/red cone pixels across multiple segments + strong barrier-flare presence so a
+# single red car cannot false-trigger contraflow, while comparing against adjacent grey ramp asphalt.
+TUAS_4703_CONE_SEGMENTS = [
+    [(740, 250), (1020, 355), (1000, 420), (720, 310)],   # Segment 1: upper-mid orange cones
+    [(1020, 355), (1300, 465), (1280, 535), (1000, 420)], # Segment 2: mid viaduct orange cones
+    [(1300, 465), (1520, 560), (1495, 635), (1280, 535)], # Segment 3: lower-mid orange cones
+    [(1520, 560), (1685, 630), (1650, 710), (1495, 635)], # Segment 4: bottom-right red/white water barriers & cones
+]
+TUAS_4703_CONE_REF_ASPHALT = [(760, 450), (1150, 560), (1100, 680), (720, 560)]
+
+
+def detect_4703_daytime_cones(arr, W: int, H: int) -> bool | None:
+    """
+    Inspect the 4 diagonal cone/barrier segments on Camera 4703 during daytime.
+    Returns True if orange cones + red/white barriers are visually deployed across the corridor,
+    or None if inconclusive (falls back to schedule).
+    """
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    sx, sy = W / 1920.0, H / 1069.0
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    # Orange traffic cones & red water-filled barriers on grey asphalt
+    warm = ((r - g) >= 16.0) & ((r - b) >= 22.0) & (r >= 100.0) & (g >= b - 12.0)
+
+    def mask_ratio(poly_1920):
+        scaled = [(int(round(x * sx)), int(round(y * sy))) for x, y in poly_1920]
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).polygon(scaled, fill=255)
+        roi = np.asarray(m) > 0
+        return float(np.mean(warm[roi])) if np.any(roi) else 0.0
+
+    seg_ratios = [mask_ratio(seg) for seg in TUAS_4703_CONE_SEGMENTS]
+    ref_ratio = mask_ratio(TUAS_4703_CONE_REF_ASPHALT)
+
+    # Count how many of the 3 upstream cone segments have orange cones above the grey-asphalt baseline
+    active_cone_segs = sum(1 for ratio in seg_ratios[:3] if ratio >= max(0.0018, ref_ratio * 2.5))
+    barrier_mouth_ratio = seg_ratios[3]
+
+    # Cones + red/white barrier flare present along the diagonal line -> contraflow is physically active
+    if barrier_mouth_ratio >= 0.035 and active_cone_segs >= 2:
+        return True
+    return None
+
 
 def detect_4703_contraflow(img, iso_ts: str | None = None) -> bool:
     import numpy as np
@@ -153,6 +199,9 @@ def detect_4703_contraflow(img, iso_ts: str | None = None) -> bool:
     luma = 0.299 * r + 0.587 * g + 0.114 * b
     sky_luma = float(np.mean(luma[: max(1, int(H * 0.15)), int(W * 0.55) :]))
     if sky_luma >= 105.0:
+        cone_detected = detect_4703_daytime_cones(arr, W, H)
+        if cone_detected is not None:
+            return cone_detected
         return scheduled
 
     # Saturated white headlights only (excludes white car roofs/concrete under floodlights)

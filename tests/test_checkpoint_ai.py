@@ -173,6 +173,19 @@ class CheckpointAiTests(unittest.TestCase):
         ImageDraw.Draw(img_red).rectangle([800, 300, 1300, 500], fill=(220, 40, 40))
         self.assertFalse(mod.detect_4703_contraflow(img_red, "2026-11-22T21:00:00+08:00"))
 
+        # Daytime outside scheduled window (Monday 2:00 PM SGT): plain grey road -> False
+        img_day_plain = Image.new("RGB", (1920, 1069), (128, 130, 134))
+        self.assertFalse(mod.detect_4703_contraflow(img_day_plain, "2026-11-23T14:00:00+08:00"))
+
+        # Daytime outside scheduled window (Monday 2:00 PM SGT) with orange cones + red/white barrier flare -> True
+        img_day_cones = Image.new("RGB", (1920, 1069), (128, 130, 134))
+        draw_cones = ImageDraw.Draw(img_day_cones)
+        draw_cones.rectangle([850, 320, 920, 345], fill=(220, 95, 55))
+        draw_cones.rectangle([1140, 420, 1210, 450], fill=(220, 95, 55))
+        draw_cones.rectangle([1380, 520, 1450, 550], fill=(220, 95, 55))
+        draw_cones.rectangle([1540, 595, 1650, 665], fill=(215, 70, 50))
+        self.assertTrue(mod.detect_4703_contraflow(img_day_cones, "2026-11-23T14:00:00+08:00"))
+
     def test_yolo26_e2e_decoder_and_smart_zoom_subtiles(self):
         import numpy as np
 
