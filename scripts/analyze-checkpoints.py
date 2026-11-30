@@ -671,6 +671,54 @@ def estimate_4713_bike_lane_count(img) -> int:
     return max(0, min(180, est))
 
 
+TUAS_4713_VIADUCT_DECK = [
+    (1260, 140),
+    (1910, 60),
+    (1910, 220),
+    (1780, 560),
+    (1560, 610),
+    (1240, 520),
+    (1250, 320),
+]
+
+
+def estimate_4713_viaduct_queue_count(img) -> int:
+    """Estimate dense night/evening queue on Tuas 4713 JOHOR viaduct when headlight glare merges vehicles.
+
+    Compares saturated headlight/taillight glow fraction (luma >= 205) on the curving JOHOR viaduct
+    against the empty AYE tarmac on the left of the same frame. Guards against daytime glare via
+    ref_bright < 0.08 and excess > 0.04 so clear roads and daytime frames never false-trigger.
+    """
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    W, H = img.size
+    if W < 320 or H < 200:
+        return 0
+    sx, sy = W / 1920.0, H / 1069.0
+
+    def poly_mask(pts):
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in pts], fill=255)
+        return np.asarray(m) > 0
+
+    deck_roi = poly_mask(TUAS_4713_VIADUCT_DECK)
+    ref_roi = poly_mask(TUAS_4713_REF_ROAD)
+    if not np.any(deck_roi) or not np.any(ref_roi):
+        return 0
+
+    gray = np.asarray(img.convert("L"), dtype=np.float32)
+    ref_bright = float(np.mean(gray[ref_roi] >= 205.0))
+    if ref_bright >= 0.08:
+        return 0
+    deck_bright = float(np.mean(gray[deck_roi] >= 205.0))
+    bright_excess = deck_bright - ref_bright
+    if bright_excess <= 0.04:
+        return 0
+    est = int(round(((bright_excess - 0.04) / 0.26) * 140.0))
+    return max(0, min(180, est))
+
+
 def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path | None = None) -> dict:
     from PIL import Image
 
@@ -739,6 +787,14 @@ def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path |
                 cam_dir["towards_jb"] += extra_bikes
                 directions["towards_jb"] += extra_bikes
                 weighted_jb += 0.5 * extra_bikes
+            viaduct_cars = estimate_4713_viaduct_queue_count(img)
+            if viaduct_cars > cam_counts["car"]:
+                extra_cars = viaduct_cars - cam_counts["car"]
+                cam_counts["car"] += extra_cars
+                totals["car"] += extra_cars
+                cam_dir["towards_jb"] += extra_cars
+                directions["towards_jb"] += extra_cars
+                weighted_jb += 1.0 * extra_cars
 
         cam_summaries.append({
             "camera_id": cid,

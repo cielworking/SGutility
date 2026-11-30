@@ -217,3 +217,21 @@ class CheckpointAiTests(unittest.TestCase):
             self.assertIn("total_vehicles", data[loc])
             self.assertIn("towards_jb", data[loc])
             self.assertIn("towards_sg", data[loc])
+
+    def test_4713_night_viaduct_glare_queue_estimator(self):
+        from PIL import Image, ImageDraw
+
+        mod = load_analyzer()
+        # Empty night road -> 0
+        img_empty = Image.new("RGB", (1920, 1069), (60, 62, 68))
+        self.assertEqual(mod.estimate_4713_viaduct_queue_count(img_empty), 0)
+
+        # Packed night JOHOR viaduct (bright headlight river on viaduct, dark AYE on left) -> >= 100
+        img_jam = Image.new("RGB", (1920, 1069), (80, 82, 88))
+        draw = ImageDraw.Draw(img_jam)
+        draw.polygon([(1280, 160), (1890, 90), (1850, 480), (1320, 500)], fill=(235, 235, 240))
+        self.assertGreaterEqual(mod.estimate_4713_viaduct_queue_count(img_jam), 100)
+
+        # Bright sunlit daytime frame (both deck and ref bright) -> 0 (no false trigger)
+        img_sun = Image.new("RGB", (1920, 1069), (225, 225, 225))
+        self.assertEqual(mod.estimate_4713_viaduct_queue_count(img_sun), 0)

@@ -8223,13 +8223,46 @@ kbd, code, pre {
     font-size: 0.8rem;
   }
 
-  /* Mirror desktop 2-column KPI, Lane Reports (2x2) & camera grids on phones (>= 350px) */
+  /* Mirror desktop 2-column KPI, Crossing Advisor, Lane Reports (2x2) & camera grids on phones (>= 350px) */
   .summary-grid,
   .parking-summary-grid,
   .checkpoint-grid,
+  .travel-advisor-grid,
   .lr-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
+  }
+
+  /* Compact side-by-side Woodlands vs Tuas Crossing Advisor cards on mobile */
+  .travel-advisor-card {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .travel-advisor-grid {
+    gap: 8px !important;
+  }
+
+  .travel-route-box {
+    padding: 10px;
+    gap: 5px;
+    font-size: 0.78rem;
+  }
+
+  .travel-route-box strong,
+  .travel-route-box h3 {
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+
+  .travel-route-box .detail-link {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 8px;
+    font-size: 0.72rem;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
   }
 
   /* Compact 2x2 Mobile Lane Report Cards (Woodlands Left/Right + Tuas Left/Right) */
