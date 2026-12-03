@@ -1,7 +1,7 @@
 {
   "source_name": "Monetary Authority of Singapore (MAS) & Singapore Bank Boards",
   "source_url": "https://www.mas.gov.sg/bonds-and-bills",
-  "last_updated": "2026-12-02T09:01:08.422900+00:00",
+  "last_updated": "2026-12-03T11:34:27.050516+00:00",
   "ssb": {
     "issue_code": "GX27010V",
     "savings_bond_code": "SBJAN27",
@@ -14,19 +14,32 @@
   },
   "tbills": {
     "latest": {
-      "issue_code": "BS26123A",
+      "issue_code": "BS26124E",
       "tenor": "6-Month T-Bill",
-      "auction_date": "19 Nov 2026",
-      "issue_date": "24 Nov 2026",
-      "maturity_date": "25 May 2027",
-      "cutoff_yield": 2.07,
-      "median_yield": 2.0,
-      "avg_yield": 1.88,
-      "bid_to_cover": 1.99,
-      "total_bids_m": 17102.8,
-      "url": "https://www.mas.gov.sg/bonds-and-bills/auctions-and-issuance-calendar/auction-t-bill?issue_code=BS26123A&issue_date=2026-11-24"
+      "auction_date": "03 Dec 2026",
+      "issue_date": "08 Dec 2026",
+      "maturity_date": "08 Jun 2027",
+      "cutoff_yield": 2.09,
+      "median_yield": 2.02,
+      "avg_yield": 1.94,
+      "bid_to_cover": 1.92,
+      "total_bids_m": 16340.7,
+      "url": "https://www.mas.gov.sg/bonds-and-bills/auctions-and-issuance-calendar/auction-t-bill?issue_code=BS26124E&issue_date=2026-12-08"
     },
     "recent": [
+      {
+        "issue_code": "BS26124E",
+        "tenor": "6-Month T-Bill",
+        "auction_date": "03 Dec 2026",
+        "issue_date": "08 Dec 2026",
+        "maturity_date": "08 Jun 2027",
+        "cutoff_yield": 2.09,
+        "median_yield": 2.02,
+        "avg_yield": 1.94,
+        "bid_to_cover": 1.92,
+        "total_bids_m": 16340.7,
+        "url": "https://www.mas.gov.sg/bonds-and-bills/auctions-and-issuance-calendar/auction-t-bill?issue_code=BS26124E&issue_date=2026-12-08"
+      },
       {
         "issue_code": "BS26123A",
         "tenor": "6-Month T-Bill",
@@ -65,26 +78,13 @@
         "bid_to_cover": 1.87,
         "total_bids_m": 16069.0,
         "url": "https://www.mas.gov.sg/bonds-and-bills/auctions-and-issuance-calendar/auction-t-bill?issue_code=BS26121N&issue_date=2026-10-27"
-      },
-      {
-        "issue_code": "BS26120W",
-        "tenor": "6-Month T-Bill",
-        "auction_date": "08 Oct 2026",
-        "issue_date": "13 Oct 2026",
-        "maturity_date": "13 Apr 2027",
-        "cutoff_yield": 1.9,
-        "median_yield": 1.86,
-        "avg_yield": 1.76,
-        "bid_to_cover": 2.14,
-        "total_bids_m": 17787.6,
-        "url": "https://www.mas.gov.sg/bonds-and-bills/auctions-and-issuance-calendar/auction-t-bill?issue_code=BS26120W&issue_date=2026-10-13"
       }
     ],
     "next_auction": {
-      "issue_code": "BS26124E",
-      "auction_date": "03 Dec 2026",
-      "issue_date": "08 Dec 2026",
-      "maturity_date": "08 Jun 2027"
+      "issue_code": "BS26125F",
+      "auction_date": "17 Dec 2026",
+      "issue_date": "22 Dec 2026",
+      "maturity_date": null
     }
   },
   "fixed_deposits": [
