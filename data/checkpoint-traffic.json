@@ -1,48 +1,48 @@
 {
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
   "source_name": "LTA / data.gov.sg",
-  "last_updated": "2026-12-05T13:46:12.480927+00:00",
+  "last_updated": "2026-12-05T14:01:11.306831+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "status": "Heavy",
     "towards_jb_status": "Heavy",
-    "towards_sg_status": "Moderate",
-    "total_vehicles": 50,
-    "weighted_load": 52.5,
-    "towards_jb": 27,
-    "towards_sg": 23,
+    "towards_sg_status": "Heavy",
+    "total_vehicles": 84,
+    "weighted_load": 92.5,
+    "towards_jb": 41,
+    "towards_sg": 43,
     "counts": {
-      "car": 43,
-      "motorcycle": 3,
-      "bus": 3,
-      "truck": 1
+      "car": 74,
+      "motorcycle": 1,
+      "bus": 4,
+      "truck": 5
     },
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Woodlands Causeway",
-        "timestamp": "2026-12-05T21:41:32+08:00",
-        "total_vehicles": 35,
-        "towards_jb": 18,
-        "towards_sg": 17,
+        "timestamp": "2026-12-05T21:56:12+08:00",
+        "total_vehicles": 68,
+        "towards_jb": 31,
+        "towards_sg": 37,
         "counts": {
-          "car": 29,
-          "motorcycle": 3,
-          "bus": 2,
-          "truck": 1
+          "car": 58,
+          "motorcycle": 1,
+          "bus": 4,
+          "truck": 5
         }
       },
       {
         "camera_id": "2702",
         "label": "Woodlands Checkpoint / BKE",
-        "timestamp": "2026-12-05T21:41:32+08:00",
-        "total_vehicles": 15,
-        "towards_jb": 9,
+        "timestamp": "2026-12-05T21:56:12+08:00",
+        "total_vehicles": 16,
+        "towards_jb": 10,
         "towards_sg": 6,
         "counts": {
-          "car": 14,
+          "car": 16,
           "motorcycle": 0,
-          "bus": 1,
+          "bus": 0,
           "truck": 0
         }
       }
@@ -50,37 +50,37 @@
   },
   "tuas": {
     "status": "Moderate",
-    "towards_jb_status": "Moderate",
-    "towards_sg_status": "Smooth",
-    "total_vehicles": 25,
-    "weighted_load": 22.5,
-    "towards_jb": 21,
-    "towards_sg": 4,
+    "towards_jb_status": "Smooth",
+    "towards_sg_status": "Moderate",
+    "total_vehicles": 29,
+    "weighted_load": 29.5,
+    "towards_jb": 9,
+    "towards_sg": 20,
     "counts": {
-      "car": 8,
-      "motorcycle": 13,
-      "bus": 1,
-      "truck": 3
+      "car": 18,
+      "motorcycle": 7,
+      "bus": 0,
+      "truck": 4
     },
     "cameras": [
       {
         "camera_id": "4703",
         "label": "Tuas Second Link",
-        "timestamp": "2026-12-05T21:41:32+08:00",
-        "total_vehicles": 25,
-        "towards_jb": 21,
-        "towards_sg": 4,
+        "timestamp": "2026-12-05T21:56:12+08:00",
+        "total_vehicles": 29,
+        "towards_jb": 9,
+        "towards_sg": 20,
         "counts": {
-          "car": 8,
-          "motorcycle": 13,
-          "bus": 1,
-          "truck": 3
+          "car": 18,
+          "motorcycle": 7,
+          "bus": 0,
+          "truck": 4
         }
       },
       {
         "camera_id": "4713",
         "label": "Tuas Checkpoint (Outbound to Johor)",
-        "timestamp": "2026-12-05T21:41:32+08:00",
+        "timestamp": "2026-12-05T21:56:12+08:00",
         "total_vehicles": 0,
         "towards_jb": 0,
         "towards_sg": 0,
