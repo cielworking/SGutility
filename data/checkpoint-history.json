@@ -1,7 +1,7 @@
 {
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
-  "last_updated": "2026-12-08T22:01:17.810856+00:00",
-  "snapshot_count": 1573,
+  "last_updated": "2026-12-08T22:16:12.209741+00:00",
+  "snapshot_count": 1574,
   "snapshots": [
     {
       "timestamp_sgt": "2026-11-17T00:30:35.852913+08:00",
@@ -20451,6 +20451,19 @@
       "tuas_load": 39.5,
       "tuas_to_jb": 4,
       "tuas_to_sg": 38
+    },
+    {
+      "timestamp_sgt": "2026-12-09T06:16:23.807214+08:00",
+      "woodlands_status": "Heavy",
+      "woodlands_vehicles": 36,
+      "woodlands_load": 48.5,
+      "woodlands_to_jb": 13,
+      "woodlands_to_sg": 23,
+      "tuas_status": "Moderate",
+      "tuas_vehicles": 23,
+      "tuas_load": 23.0,
+      "tuas_to_jb": 2,
+      "tuas_to_sg": 21
     }
   ],
   "by_day_hour": [
@@ -20541,9 +20554,9 @@
     {
       "day": "Wed",
       "hour": 6,
-      "samples": 10,
-      "woodlands_avg_load": 68.0,
-      "tuas_avg_load": 39.2
+      "samples": 11,
+      "woodlands_avg_load": 66.2,
+      "tuas_avg_load": 37.7
     },
     {
       "day": "Wed",
