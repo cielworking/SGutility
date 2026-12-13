@@ -6279,7 +6279,8 @@ kbd, code, pre {
     height: var(--parking-pane-h);
   }
 
-  .parking-split .parking-map-col #parkingMap {
+  .parking-split .parking-map-col #parkingMap,
+  .parking-split .parking-map-col #speedCameraMap {
     height: 100%;
     margin-bottom: 0;
     border-radius: 14px;
@@ -6309,7 +6310,8 @@ kbd, code, pre {
     gap: 12px;
   }
 
-  .parking-split #parkingResultNote {
+  .parking-split #parkingResultNote,
+  .parking-split #cameraResultNote {
     position: sticky;
     top: 0;
     z-index: 3;
@@ -8507,6 +8509,26 @@ html.sga-sheet-open body {
   margin: 0;
   font-size: 0.9rem;
   line-height: 1.45;
+}
+
+/* Prominent last-checked freshness pill above live data tables (especially on mobile) */
+.freshness-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--wf-cobalt) 28%, var(--wf-rule));
+  background: var(--brand-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .freshness-chip {
+  background: oklch(77% 0.10 274 / 0.12);
+  border-color: oklch(77% 0.10 274 / 0.28);
 }
 
 
