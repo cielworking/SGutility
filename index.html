@@ -30,7 +30,7 @@
   <script>
 (function(){try{var m=localStorage.getItem("sga-theme-mode");if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.setAttribute("data-theme-mode",m);}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode","system");}})();
 </script>
-  <link rel="stylesheet" href="style.css?v=41" />
+  <link rel="stylesheet" href="style.css?v=42" />
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script>
   <script src="/analytics.js"></script>
@@ -84,7 +84,7 @@
 </head>
 
 <body class="home-compact">
-  <a class="skip-link" href="#main-content">Skip to news</a>
+  <a class="skip-link" href="#main-content">Skip to dashboard</a>
 
   <header class="site-header">
     <div class="header-inner">
@@ -108,18 +108,17 @@
   <main id="main-content" class="dashboard">
     <div class="content-grid">
       <section class="surface-card wide-card" aria-labelledby="dashboard-title">
-        <div class="section-header section-header-row">
-          <div class="section-title">
-            <div>
-              <p class="eyebrow">Live Singapore Utility Dashboard</p>
-              <h1 id="dashboard-title" style="margin:0; font-size: clamp(1.35rem, 2.2vw, 1.85rem);">Live Singapore Checkpoints, Petrol, COE, Parking &amp; Weather</h1>
-              <p style="margin:6px 0 0; color:var(--muted); font-size:0.95rem;">Real-time public data from LTA, HDB, NEA, SPF &amp; fuel retailers — updated hourly with free calculators and guides.</p>
-            </div>
-          </div>
-          <div class="card-actions">
-            <a class="detail-link" href="/travel.html">Live Checkpoints →</a>
-            <a class="detail-link" href="/singapore-petrol-prices.html">Petrol Today →</a>
-          </div>
+        <div class="dayboard">
+          <div><h1 id="dashboard-title">Singapore today</h1>
+          <p>Check traffic, prices and weather before you head out.</p></div>
+          <nav aria-label="Quick access">
+            <a href="/travel.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7h12v11H3z M15 11l6-3v9l-6-3 M6 4h6"/></svg>Checkpoints</a>
+            <a href="/singapore-petrol-prices.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 21h12 M5 21V4h8v17 M5 10h8 M13 13h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4 M18 5v4h3"/></svg>Petrol</a>
+            <a href="/latest-coe-prices.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20h18 M5 16v-4 M12 16V8 M19 16V4"/></svg>COE</a>
+            <a href="/parking.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3h16v18H4z M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>Parking</a>
+            <a href="/weather/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 15a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7H6 M8 18l-1 2 M13 18l-1 2 M18 18l-1 2"/></svg>Weather</a>
+            <a href="/housing.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 11 12 3l10 8 M5 9v12h5v-7h4v7h5V9"/></svg>Housing</a>
+          </nav>
         </div>
         <!-- STATIC:HOME-SNAPSHOT:START -->
 <div class="home-utility-grid">

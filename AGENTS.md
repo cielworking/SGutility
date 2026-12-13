@@ -7,7 +7,7 @@
   - `python -m unittest discover -s tests -q`
   - `node tests/test-air-quality.cjs`
   - `node --check <file.js>` for modified JS files.
-- **Asset version bumps (`tests/test_theme.py`):** Every non-underscore `.html` file (including `offline.html`) must contain `class="theme-control"`, `sga-theme-mode`, `theme.js?v=3`, and `style.css?v=41` (update all `.html` files + `scripts/render-weather-pages.py` + `tests/test_theme.py` in lockstep whenever bumping versions).
+- **Asset version bumps (`tests/test_theme.py`):** Every non-underscore `.html` file (including `offline.html`) must contain `class="theme-control"`, `sga-theme-mode`, `theme.js?v=3`, and `style.css?v=42` (update all `.html` files + `scripts/render-weather-pages.py` + `tests/test_theme.py` in lockstep whenever bumping versions).
 - **Cloudflare cache:** After pushing frontend/data changes, purge Zone `1bb5911d961ce01303ee58d5bb88b76e` once GitHub Pages finishes deploying (~20–30s).
 
 ## Infrastructure Map
@@ -25,3 +25,6 @@
   - `4703` Tuas Second Link: weekday AM + Sunday PM contraflow schedule + night visual headlight-vs-taillight auto-contraflow detector (`detect_4703_contraflow`).
   - `4713` Tuas Outbound: right `JOHOR` viaduct + bottom horizontal bike lane = `towards_jb`.
 - **Colab Distillation:** `notebooks/sgalerts_checkpoint_distill_colab.ipynb` trains `YOLO26s` in Google Colab, saves `sgalerts_custom.onnx` to Google Drive (`sgalerts_distill/`), and auto-shuts down GPU via `runtime.unassign()`.
+
+## Design workflow
+Read DESIGN.md before editing the interface. Use Hallmark in app scope and the installed Stitch design skills when available. Check light and dark modes at 320, 390, 768 and 1280px. Keep API credentials outside this repository.
