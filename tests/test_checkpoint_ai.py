@@ -213,10 +213,25 @@ class CheckpointAiTests(unittest.TestCase):
         data = json.loads(traffic_path.read_text(encoding="utf-8"))
         for loc in ("woodlands", "tuas"):
             self.assertIn(loc, data)
-            self.assertIn(data[loc]["status"], {"Smooth", "Moderate", "Heavy"})
-            self.assertIn("total_vehicles", data[loc])
-            self.assertIn("towards_jb", data[loc])
-            self.assertIn("towards_sg", data[loc])
+            with self.subTest(location=loc):
+                group = data[loc]
+                self.assertIs(type(group["towards_sg"]), int)
+                self.assertGreaterEqual(group["towards_sg"], 0)
+                if group["status"] == "Partial":
+                    self.assertEqual(loc, "tuas")
+                    self.assertEqual(group["towards_jb_count_reason"], "glare")
+                    self.assertEqual(group["towards_jb_status"], "Unavailable")
+                    for field in ("total_vehicles", "weighted_load", "towards_jb", "counts"):
+                        self.assertIsNone(group[field], field)
+                    camera = next(c for c in group["cameras"] if c["camera_id"] == "4713")
+                    self.assertEqual(camera["count_quality"], "glare")
+                    self.assertIsNone(camera["towards_jb"])
+                else:
+                    self.assertIn(group["status"], {"Smooth", "Moderate", "Heavy"})
+                    self.assertIsNone(group.get("towards_jb_count_reason"))
+                    for field in ("total_vehicles", "towards_jb"):
+                        self.assertIs(type(group[field]), int)
+                        self.assertGreaterEqual(group[field], 0)
 
     def test_4713_night_viaduct_glare_guard(self):
         from PIL import Image, ImageDraw
