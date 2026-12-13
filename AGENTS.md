@@ -7,7 +7,7 @@
   - `python -m unittest discover -s tests -q`
   - `node tests/test-air-quality.cjs`
   - `node --check <file.js>` for modified JS files.
-- **Asset version bumps (`tests/test_theme.py`):** Every non-underscore `.html` file (including `offline.html`) must contain `class="theme-control"`, `sga-theme-mode`, `theme.js?v=3`, and `style.css?v=42` (update all `.html` files + `scripts/render-weather-pages.py` + `tests/test_theme.py` in lockstep whenever bumping versions).
+- **Asset version bumps (`tests/test_theme.py`):** Every non-underscore `.html` file (including `offline.html`) must contain `class="theme-control"`, `sga-theme-mode`, `theme.js?v=3`, and `style.css?v=43` (update all `.html` files + `scripts/render-weather-pages.py` + `tests/test_theme.py` in lockstep whenever bumping versions).
 - **Cloudflare cache:** After pushing frontend/data changes, purge Zone `1bb5911d961ce01303ee58d5bb88b76e` once GitHub Pages finishes deploying (~20–30s).
 
 ## Infrastructure Map
