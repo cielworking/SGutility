@@ -7577,6 +7577,8 @@ kbd, code, pre {
 .sga-fb-rate { height: 38px; background: transparent; font-size: 1.2rem; cursor: pointer; opacity: 0.72; }
 .sga-fb-rate:hover, .sga-fb-rate.is-active { opacity: 1; border-color: var(--wf-cobalt); background: var(--brand-soft); }
 .sga-fb-textarea, .sga-fb-input { width: 100%; box-sizing: border-box; padding: 9px 11px; font: inherit; font-size: 0.88rem; }
+.sga-fb-textarea::placeholder,
+.sga-fb-input::placeholder { color: var(--muted); opacity: 1; }
 .sga-fb-status { min-height: 18px; font-size: 0.8rem; font-weight: 600; }
 .sga-fb-status.is-error { color: #ef4444; }
 .sga-fb-status.is-ok { color: #10b981; }
@@ -7919,6 +7921,8 @@ kbd, code, pre {
   border-radius: 999px !important;
   font-size: 0.9rem;
 }
+
+.guides-search-input::placeholder { color: var(--muted); opacity: 1; }
 
 .guides-bento-grid {
   display: grid;
