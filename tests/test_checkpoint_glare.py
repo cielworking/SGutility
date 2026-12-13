@@ -1,0 +1,108 @@
+import importlib.util
+import io
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[1]
+CAM_TS = "2026-12-13T19:56:30+08:00"
+GENERATED = "2026-12-13T12:01:13+00:00"
+
+
+def load(name):
+    path = ROOT / "scripts" / name
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def group(camera, when=CAM_TS):
+    return {
+        "status": "Heavy", "total_vehicles": 181, "towards_jb": 180, "towards_sg": 1,
+        "towards_jb_status": "Heavy", "towards_sg_status": "Smooth",
+        "counts": {"car": 180, "bus": 1}, "cameras": [{"camera_id": camera, "timestamp": when}],
+    }
+
+
+class CheckpointGlareTests(unittest.TestCase):
+    def test_glare_is_unknown_not_zero_and_keeps_singapore_direction(self):
+        mod = load("analyze-checkpoints.py")
+        clear = Image.new("RGB", (1920, 1080), (60, 60, 60))
+        glare = clear.copy()
+        ImageDraw.Draw(glare).polygon(mod.TUAS_4713_VIADUCT_DECK, fill=(240, 240, 240))
+        self.assertTrue(mod.has_4713_viaduct_glare(glare))
+
+        def jpg(img):
+            fp = io.BytesIO()
+            img.save(fp, format="JPEG")
+            return SimpleNamespace(content=fp.getvalue(), raise_for_status=lambda: None)
+
+        cameras = [{"camera_id": cid, "image": cid, "timestamp": CAM_TS} for cid in ("4703", "4713")]
+        with patch.object(mod.requests, "get", side_effect=lambda url, **_: jpg(glare if url == "4713" else clear)), \
+                patch.object(mod, "detect_vehicles", return_value=([[10, 10, 30, 30]], [0.99], [2])) as detector, \
+                patch.object(mod, "classify_direction", return_value="towards_sg"):
+            result = mod.analyze_checkpoint_group(None, cameras)
+        detector.assert_called_once()
+        self.assertEqual(result["towards_jb_count_reason"], "glare")
+        self.assertIsNone(result["towards_jb"])
+        self.assertIsNone(result["total_vehicles"])
+        self.assertIsNone(result["counts"])
+        self.assertEqual(result["towards_sg"], 1)
+        self.assertEqual(result["cameras"][1]["count_quality"], "glare")
+        self.assertEqual(result["cameras"][1]["timestamp"], CAM_TS)
+
+        valid = {"status": "Smooth", "total_vehicles": 4, "weighted_load": 4, "towards_jb": 3, "towards_sg": 1}
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(mod, "HISTORY_FILE", Path(temp) / "history.json"):
+                history = mod.update_history({"last_updated": GENERATED, "tuas": result, "woodlands": valid})
+        self.assertIsNone(history["snapshots"][0]["tuas_to_jb"])
+        self.assertIsNone(history["by_day_hour"][0]["tuas_avg_load"])
+        self.assertEqual(history["by_day_hour"][0]["woodlands_avg_load"], 4)
+
+    def test_static_renderers_preserve_clear_counts_and_hide_glare(self):
+        mod = load("render-static-pages.py")
+        wood = group("2701")
+        tuas = group("4713")
+        traffic = {"last_updated": GENERATED, "woodlands": wood, "tuas": tuas}
+        self.assertEqual(mod.outbound_count_notice(tuas, "tuas"), "Nighttime count not verified")
+        tuas["towards_jb_count_reason"] = "glare"
+        # An old count must be hidden even if an inconsistent payload still carries it.
+        panel = mod.render_checkpoint_ai(traffic, "tuas")
+        self.assertIn("Count unavailable due to glare", panel)
+        self.assertNotIn("~180+", panel)
+        self.assertNotIn("Est. mix", panel)
+        self.assertIn("7:56 pm", panel)
+        self.assertNotIn("8:01 pm", panel)
+        advisor = mod.render_travel_advisor(traffic)
+        self.assertIn("No crossing recommendation", advisor)
+        self.assertNotIn("is-recommended", advisor)
+        self.assertIn("Towards SG: Smooth", advisor)
+        self.assertIn("Count unavailable due to glare", mod.render_travel_briefing(
+            {"tuas": [{"timestamp": "2026-12-13T20:06:10+08:00"}]}, traffic, {}))
+        self.assertIn("Count unavailable due to glare", mod.render_home_snapshot(traffic, {}, {}, {}, {}, {}))
+        self.assertIn("Count unavailable due to glare", mod.render_visit_live({}, {}, {}, traffic))
+        tuas.pop("towards_jb_count_reason")
+        tuas["cameras"][0]["count_quality"] = "available"
+        tuas["towards_jb"] = 4
+        self.assertIn("Lighter SG", mod.render_travel_advisor(traffic))
+        self.assertIn("is-recommended", mod.render_travel_advisor(traffic))
+        self.assertIn("Est. mix", mod.render_checkpoint_ai(traffic, "tuas"))
+        legacy_day = group("4713", "2026-12-13T13:56:17+08:00")
+        self.assertEqual(mod.outbound_count_notice(legacy_day, "tuas"), "")
+
+    @unittest.skipUnless(shutil.which("node"), "Node is required for the live-renderer test")
+    def test_live_browser_logic_with_unverified_and_glare_data(self):
+        subprocess.run(["node", str(ROOT / "tests" / "test-checkpoint-glare.cjs")],
+                       check=True, cwd=ROOT, timeout=20)
+
+
+if __name__ == "__main__":
+    unittest.main()

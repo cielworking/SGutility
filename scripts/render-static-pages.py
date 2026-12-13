@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
+SGT = timezone(timedelta(hours=8), name="SGT")
 
 
 def load_json(name):
@@ -106,11 +107,45 @@ def replace_static_block(filename, key, rendered):
     path.write_text(updated, encoding="utf-8")
 
 
+def outbound_count_notice(loc, key):
+    if loc.get("towards_jb_count_reason") == "glare":
+        return "Count unavailable due to glare"
+    if key != "tuas":
+        return ""
+    cam = next((c for c in loc.get("cameras", []) if str(c.get("camera_id")) == "4713"), {})
+    if cam.get("count_quality") == "glare":
+        return "Count unavailable due to glare"
+    if cam.get("count_quality") == "available":
+        return ""
+    try:
+        source = datetime.fromisoformat(str(cam.get("timestamp")).replace("Z", "+00:00"))
+        if source.tzinfo is None:
+            source = source.replace(tzinfo=timezone.utc)
+        hour = source.astimezone(SGT).hour
+        return "Nighttime count not verified" if hour >= 19 or hour < 7 else ""
+    except ValueError:
+        return "Count unavailable: no verified camera frame"
+
+
+def analyzed_frame_label(loc):
+    frames = []
+    for cam in loc.get("cameras", []):
+        label = updated_label(cam.get("timestamp")).removeprefix("Updated ")
+        if cam.get("camera_id") and label not in ("—", "-"):
+            frames.append((cam["camera_id"], cam["timestamp"], label))
+    if not frames:
+        return "Analyzed frame time unavailable"
+    if len({stamp for _, stamp, _ in frames}) == 1:
+        return f"Frame captured: {frames[0][2]}"
+    return "Frames captured: " + " · ".join(f"Cam {cam} {label}" for cam, _, label in frames)
+
+
 def render_checkpoint_ai(traffic, location_key):
     if not traffic or location_key not in traffic:
         return ""
     loc = traffic.get(location_key) or {}
-    status = str(loc.get("status") or "Unknown")
+    notice = outbound_count_notice(loc, location_key)
+    status = "Partial reading" if notice else str(loc.get("status") or "Unknown")
     status_slug = re.sub(r"[^a-z]+", "-", status.lower()).strip("-") or "unknown"
     counts = loc.get("counts") or {}
     cars = int(counts.get("car") or 0)
@@ -124,7 +159,7 @@ def render_checkpoint_ai(traffic, location_key):
     cam_ids = " &amp; ".join(str(c.get("camera_id")) for c in (loc.get("cameras") or []) if c.get("camera_id"))
     cam_label = f" (Cam {cam_ids})" if cam_ids else ""
     cam_ts = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None) or traffic.get("last_updated")
-    checked = html.escape(updated_label(cam_ts).replace("Updated ", "AI checked "))
+    checked = html.escape(analyzed_frame_label(loc))
     next_scan = ""
     try:
         base_dt = datetime.fromisoformat(str(traffic.get("last_updated") or cam_ts).replace("Z", "+00:00"))
@@ -148,6 +183,11 @@ def render_checkpoint_ai(traffic, location_key):
             return f"~{(n // 10) * 10}+"
         return f"~{(n // 20) * 20}+"
 
+    status_count = html.escape(status) if notice else f"{html.escape(status)} ({rough(total)} est.)"
+    outbound = html.escape(notice) if notice else f"{jb_status} ({rough(to_jb)})"
+    mix = "" if notice else (
+        f"<span><strong>Est. mix:</strong> {rough(cars)} cars · {rough(motos)} bikes · {rough(heavy)} buses/trucks</span>"
+    )
     note = "Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ."
     return f"""<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">
       <div class="ai-traffic-head">
@@ -156,12 +196,12 @@ def render_checkpoint_ai(traffic, location_key):
           <strong>{html.escape(status)}</strong>
           <span class="ai-traffic-time"> · {checked}{next_scan}</span>
         </div>
-        <span class="ai-status-pill is-{status_slug}">{html.escape(status)} ({rough(total)} est.)</span>
+        <span class="ai-status-pill is-{status_slug}">{status_count}</span>
       </div>
       <div class="ai-traffic-stats">
-        <span><strong>Towards JB:</strong> {jb_status} ({rough(to_jb)})</span>
+        <span><strong>Towards JB:</strong> {outbound}</span>
         <span><strong>Towards SG:</strong> {sg_status} ({rough(to_sg)})</span>
-        <span><strong>Est. mix:</strong> {rough(cars)} cars · {rough(motos)} bikes · {rough(heavy)} buses/trucks</span>
+        {mix}
       </div>
       <p class="ai-traffic-disclaimer">{note}</p>
     </div>"""
@@ -232,6 +272,7 @@ def render_travel_briefing(checkpoints, traffic, weather):
         cams = (checkpoints or {}).get(loc_key) or []
         cam_time = short_clock_sgt(cams[0].get("timestamp") if cams else (checkpoints or {}).get("last_updated"))
         loc_t = (traffic or {}).get(loc_key) or {}
+        notice = outbound_count_notice(loc_t, loc_key)
         to_jb = int(loc_t.get("towards_jb") or 0)
         to_sg = int(loc_t.get("towards_sg") or 0)
         total = int(loc_t.get("total_vehicles") or 0)
@@ -244,16 +285,21 @@ def render_travel_briefing(checkpoints, traffic, weather):
         psi_str = f"{psi_val} ({psi_band(psi_val)})" if isinstance(psi_val, (int, float)) else "—"
         pm25_str = f"{pm25_val} µg/m³ ({pm25_band(pm25_val)})" if isinstance(pm25_val, (int, float)) else "—"
 
+        if notice:
+            road_detail = f"Towards JB: {html.escape(notice)}. Towards SG: {to_sg} ({sg_st})."
+        else:
+            road_detail = f"AI estimates <strong>{total} visible vehicles</strong> ({status}) across {html.escape(approach_road)} - {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st})."
+        analyzed = html.escape(analyzed_frame_label(loc_t))
         return f"""<article class="cp-briefing-card" data-briefing-card="{loc_key}">
           <h3>{html.escape(title)}</h3>
           <ul class="cp-briefing-list">
             <li class="cp-briefing-row">
               <span class="cp-briefing-label">Cameras</span>
-              <p class="cp-briefing-val" data-briefing-cam="{loc_key}">Both {html.escape(area_name)} cameras were last captured at {html.escape(cam_time)}.</p>
+              <p class="cp-briefing-val" data-briefing-cam="{loc_key}">Camera photos: {html.escape(cam_time)} SGT (may be newer than the AI frames).</p>
             </li>
             <li class="cp-briefing-row">
               <span class="cp-briefing-label">Expressway &amp; AI Traffic</span>
-              <p class="cp-briefing-val" data-briefing-road="{loc_key}">YOLOX AI detects <strong>{total} vehicles</strong> ({status}) across {html.escape(approach_road)} — {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st}). Road camera density only, not customs queue. <a href="{html.escape(gmaps_url, quote=True)}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a></p>
+              <p class="cp-briefing-val" data-briefing-road="{loc_key}">{road_detail} {analyzed}. Road camera density only, not customs queue. <a href="{html.escape(gmaps_url, quote=True)}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a></p>
             </li>
             <li class="cp-briefing-row">
               <span class="cp-briefing-label">Rain</span>
@@ -326,10 +372,13 @@ def render_travel_advisor(traffic, weather=None):
     t = traffic["tuas"]
     w_jb = int(w.get("towards_jb") or 0)
     t_jb = int(t.get("towards_jb") or 0)
-    rec = "Tuas Second Link" if t_jb < w_jb else "Woodlands Causeway" if w_jb < t_jb else "Tie — check both cameras"
-    w_cls = " is-recommended" if w_jb <= t_jb else ""
-    t_cls = " is-recommended" if t_jb < w_jb else ""
-    checked = html.escape(updated_label(traffic.get("last_updated")).replace("Updated ", "AI checked "))
+    w_notice = outbound_count_notice(w, "woodlands")
+    t_notice = outbound_count_notice(t, "tuas")
+    compare = not (w_notice or t_notice) and w.get("towards_jb") is not None and t.get("towards_jb") is not None
+    rec = "Tuas Second Link" if t_jb < w_jb else "Woodlands Causeway" if w_jb < t_jb else "Tie - check both cameras"
+    headline = f"Lighter SG → JB approach now: {rec}" if compare else "No crossing recommendation — check both cameras"
+    w_cls = " is-recommended" if compare and w_jb < t_jb else ""
+    t_cls = " is-recommended" if compare and t_jb < w_jb else ""
     next_adv = ""
     try:
         base_dt = datetime.fromisoformat(str(traffic.get("last_updated")).replace("Z", "+00:00"))
@@ -354,6 +403,12 @@ def render_travel_advisor(traffic, weather=None):
             return f"~{(n // 10) * 10}+"
         return f"~{(n // 20) * 20}+"
 
+    def density(loc, notice):
+        return "Partial reading" if notice else f'{html.escape(str(loc.get("status") or "—"))} ({rough(loc.get("total_vehicles"))} est.)'
+
+    def outbound(loc, notice):
+        return html.escape(notice) if notice else f'{html.escape(str(loc.get("towards_jb_status") or "—"))} ({rough(loc.get("towards_jb"))})'
+
     sg_rain = ((weather or {}).get("sg_rain") or {}).get("data") or {}
     forecasts = {
         str(r.get("area") or ""): str(r.get("forecast") or "Partly Cloudy").lower()
@@ -372,22 +427,24 @@ def render_travel_advisor(traffic, weather=None):
     return f"""<div class="ai-traffic-head">
       <div>
         <span class="ai-traffic-kicker">AI Crossing Advisor · Towards JB &amp; Return</span>
-        <strong>Lighter SG → JB approach now: {html.escape(rec)}</strong>
+        <strong>{html.escape(headline)}</strong>
       </div>
-      <span class="ai-traffic-time">{checked}{next_adv}</span>
+      <span class="ai-traffic-time">{next_adv.removeprefix(" · ")}</span>
     </div>
     <div class="travel-advisor-grid">
       <div class="travel-route-box{w_cls}">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Status: <strong>{html.escape(str(w.get("status") or "—"))}</strong> ({rough(w.get("total_vehicles"))} est.)</span>
-        <span>Towards JB: {html.escape(str(w.get("towards_jb_status") or "—"))} ({rough(w_jb)}) · Towards SG: {html.escape(str(w.get("towards_sg_status") or "—"))} ({rough(w.get("towards_sg"))})</span>
+        <span>Status: <strong>{density(w, w_notice)}</strong></span>
+        <span>Towards JB: {outbound(w, w_notice)} · Towards SG: {html.escape(str(w.get("towards_sg_status") or "—"))} ({rough(w.get("towards_sg"))})</span>
+        <span class="ai-traffic-time">{html.escape(analyzed_frame_label(w))}</span>
         <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: {w_fc} · North {html.escape(w_psi_str)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
       <div class="travel-route-box{t_cls}">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>Status: <strong>{html.escape(str(t.get("status") or "—"))}</strong> ({rough(t.get("total_vehicles"))} est.)</span>
-        <span>Towards JB: {html.escape(str(t.get("towards_jb_status") or "—"))} ({rough(t_jb)}) · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({rough(t.get("towards_sg"))})</span>
+        <span>Status: <strong>{density(t, t_notice)}</strong></span>
+        <span>Towards JB: {outbound(t, t_notice)} · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({rough(t.get("towards_sg"))})</span>
+        <span class="ai-traffic-time">{html.escape(analyzed_frame_label(t))}</span>
         <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: {t_fc} · West {html.escape(t_psi_str)}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
@@ -720,10 +777,13 @@ def render_speed_cameras_directory(cameras_data):
 def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_count=100):
     w = (traffic or {}).get("woodlands") or {}
     t = (traffic or {}).get("tuas") or {}
-    w_status = html.escape(str(w.get("status") or "Live"))
-    t_status = html.escape(str(t.get("status") or "Live"))
+    w_status = str(w.get("status") or "Live")
+    t_status = str(t.get("status") or "Live")
     w_jb = int(w.get("towards_jb") or 0)
     t_jb = int(t.get("towards_jb") or 0)
+
+    w_summary = html.escape(outbound_count_notice(w, "woodlands") or f"{w_status} ({w_jb} towards JB)")
+    t_summary = html.escape(outbound_count_notice(t, "tuas") or f"{t_status} ({t_jb} towards JB)")
 
     # Cheapest petrol 95 & 92 & diesel
     cheapest_95 = None
@@ -785,7 +845,7 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
       <article class="home-utility-card">
         <span class="home-utility-kicker">Checkpoints · Live AI Cameras</span>
         <h2><a href="/travel.html">Woodlands &amp; Tuas Checkpoint Traffic</a></h2>
-        <p>Woodlands: <strong>{w_status}</strong> ({w_jb} towards JB) · Tuas: <strong>{t_status}</strong> ({t_jb} towards JB). View official LTA road cameras and AI vehicle counts before crossing to JB.</p>
+        <p>Woodlands: <strong>{w_summary}</strong> · Tuas: <strong>{t_summary}</strong>. View official LTA road cameras and AI vehicle counts before crossing to JB.</p>
         <div class="home-utility-links">
           <a href="/woodlands-checkpoint.html">Woodlands Cams</a>
           <a href="/tuas-checkpoint.html">Tuas Cams</a>
@@ -881,7 +941,8 @@ def render_visit_live(weather, quick, currency, traffic):
 
     # Checkpoint status for JB Day Trips
     w_status = html.escape(str(((traffic or {}).get("woodlands") or {}).get("status") or "Live"))
-    t_status = html.escape(str(((traffic or {}).get("tuas") or {}).get("status") or "Live"))
+    tuas = (traffic or {}).get("tuas") or {}
+    t_status = html.escape(outbound_count_notice(tuas, "tuas") or str(tuas.get("status") or "Live"))
 
     updated = html.escape(updated_label((currency or {}).get("last_updated") or (quick or {}).get("last_updated")))
     return f"""<div class="live-visit-strip">

@@ -682,19 +682,14 @@ TUAS_4713_VIADUCT_DECK = [
 ]
 
 
-def estimate_4713_viaduct_queue_count(img) -> int:
-    """Estimate dense night/evening queue on Tuas 4713 JOHOR viaduct when headlight glare merges vehicles.
-
-    Compares saturated headlight/taillight glow fraction (luma >= 205) on the curving JOHOR viaduct
-    against the empty AYE tarmac on the left of the same frame. Guards against daytime glare via
-    ref_bright < 0.08 and excess > 0.04 so clear roads and daytime frames never false-trigger.
-    """
+def has_4713_viaduct_glare(img) -> bool:
+    """Reject glare-obscured outbound frames; luminance cannot count distinct vehicles."""
     import numpy as np
     from PIL import Image, ImageDraw
 
     W, H = img.size
     if W < 320 or H < 200:
-        return 0
+        return False
     sx, sy = W / 1920.0, H / 1069.0
 
     def poly_mask(pts):
@@ -705,18 +700,14 @@ def estimate_4713_viaduct_queue_count(img) -> int:
     deck_roi = poly_mask(TUAS_4713_VIADUCT_DECK)
     ref_roi = poly_mask(TUAS_4713_REF_ROAD)
     if not np.any(deck_roi) or not np.any(ref_roi):
-        return 0
+        return False
 
     gray = np.asarray(img.convert("L"), dtype=np.float32)
     ref_bright = float(np.mean(gray[ref_roi] >= 205.0))
     if ref_bright >= 0.08:
-        return 0
+        return False
     deck_bright = float(np.mean(gray[deck_roi] >= 205.0))
-    bright_excess = deck_bright - ref_bright
-    if bright_excess <= 0.04:
-        return 0
-    est = int(round(((bright_excess - 0.04) / 0.26) * 140.0))
-    return max(0, min(180, est))
+    return deck_bright - ref_bright > 0.04
 
 
 def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path | None = None) -> dict:
@@ -727,6 +718,7 @@ def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path |
     weighted_jb = 0.0
     weighted_sg = 0.0
     cam_summaries = []
+    jb_count_reason = None
 
     for cam in cameras:
         cid = str(cam.get("camera_id", ""))
@@ -743,6 +735,20 @@ def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path |
                 img.save(save_samples_dir / f"cam_{cid}_{stamp}.jpg", quality=92)
         except Exception as exc:
             cam_summaries.append({"camera_id": cid, "error": str(exc)})
+            continue
+
+        if cid == "4713" and has_4713_viaduct_glare(img):
+            jb_count_reason = "glare"
+            cam_summaries.append({
+                "camera_id": cid,
+                "label": CAMERA_ZONES[cid]["name"],
+                "timestamp": cam.get("timestamp"),
+                "count_quality": "glare",
+                "total_vehicles": None,
+                "towards_jb": None,
+                "towards_sg": None,
+                "counts": None,
+            })
             continue
 
         W, H = img.size
@@ -787,19 +793,12 @@ def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path |
                 cam_dir["towards_jb"] += extra_bikes
                 directions["towards_jb"] += extra_bikes
                 weighted_jb += 0.5 * extra_bikes
-            viaduct_cars = estimate_4713_viaduct_queue_count(img)
-            if viaduct_cars > cam_counts["car"]:
-                extra_cars = viaduct_cars - cam_counts["car"]
-                cam_counts["car"] += extra_cars
-                totals["car"] += extra_cars
-                cam_dir["towards_jb"] += extra_cars
-                directions["towards_jb"] += extra_cars
-                weighted_jb += 1.0 * extra_cars
 
         cam_summaries.append({
             "camera_id": cid,
             "label": CAMERA_ZONES.get(cid, {}).get("name", f"Camera {cid}"),
             "timestamp": cam.get("timestamp"),
+            "count_quality": "available",
             "total_vehicles": sum(cam_counts.values()),
             "towards_jb": cam_dir["towards_jb"],
             "towards_sg": cam_dir["towards_sg"],
@@ -810,14 +809,15 @@ def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path |
     jb_status = load_level(weighted_jb, smooth_max=15.0, moderate_max=27.0)
     sg_status = load_level(weighted_sg, smooth_max=15.0, moderate_max=27.0)
     return {
-        "status": load_level(max(weighted_jb, weighted_sg), smooth_max=15.0, moderate_max=27.0),
-        "towards_jb_status": jb_status,
+        "status": "Partial" if jb_count_reason else load_level(max(weighted_jb, weighted_sg), smooth_max=15.0, moderate_max=27.0),
+        "towards_jb_status": "Unavailable" if jb_count_reason else jb_status,
         "towards_sg_status": sg_status,
-        "total_vehicles": sum(totals.values()),
-        "weighted_load": round(weighted_total, 1),
-        "towards_jb": directions["towards_jb"],
+        "towards_jb_count_reason": jb_count_reason,
+        "total_vehicles": None if jb_count_reason else sum(totals.values()),
+        "weighted_load": None if jb_count_reason else round(weighted_total, 1),
+        "towards_jb": None if jb_count_reason else directions["towards_jb"],
         "towards_sg": directions["towards_sg"],
-        "counts": totals,
+        "counts": None if jb_count_reason else totals,
         "cameras": cam_summaries,
     }
 
@@ -835,21 +835,24 @@ def compute_hourly_averages(snapshots: list[dict]) -> dict:
         key = f"{dt.strftime('%a')}-{dt.hour:02d}"
         entry = buckets.setdefault(
             key,
-            {"day": dt.strftime("%a"), "hour": dt.hour, "samples": 0, "woodlands_sum": 0.0, "tuas_sum": 0.0},
+            {"day": dt.strftime("%a"), "hour": dt.hour, "samples": 0, "woodlands": [], "tuas": []},
         )
         entry["samples"] += 1
-        entry["woodlands_sum"] += float(snap.get("woodlands_load", 0))
-        entry["tuas_sum"] += float(snap.get("tuas_load", 0))
+        for route in ("woodlands", "tuas"):
+            load = snap.get(f"{route}_load")
+            if isinstance(load, (int, float)):
+                entry[route].append(load)
 
     summary = []
     for item in buckets.values():
-        n = max(1, item["samples"])
         summary.append({
             "day": item["day"],
             "hour": item["hour"],
-            "samples": n,
-            "woodlands_avg_load": round(item["woodlands_sum"] / n, 1),
-            "tuas_avg_load": round(item["tuas_sum"] / n, 1),
+            "samples": item["samples"],
+            **{
+                f"{route}_avg_load": round(sum(item[route]) / len(item[route]), 1) if item[route] else None
+                for route in ("woodlands", "tuas")
+            },
         })
     return {"by_day_hour": summary}
 
