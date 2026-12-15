@@ -1,5 +1,5 @@
 const STATIC_CACHE = "sga-static-v3";
-const RUNTIME_CACHE = "sga-runtime-v1";
+const RUNTIME_CACHE = "sga-runtime-v2";
 const PRECACHE_URLS = [
   "/offline.html",
   "/assets/logo-96.webp",

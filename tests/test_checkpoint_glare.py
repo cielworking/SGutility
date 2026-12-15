@@ -92,8 +92,12 @@ class CheckpointGlareTests(unittest.TestCase):
         tuas.pop("towards_jb_count_reason")
         tuas["cameras"][0]["count_quality"] = "available"
         tuas["towards_jb"] = 4
-        self.assertIn("Lighter SG", mod.render_travel_advisor(traffic))
-        self.assertIn("is-recommended", mod.render_travel_advisor(traffic))
+        saved_advisor = mod.render_travel_advisor(traffic)
+        self.assertIn("Last recorded status", saved_advisor)
+        self.assertIn("until camera times are checked", saved_advisor)
+        self.assertIn("7:56 pm", saved_advisor)
+        self.assertNotIn("approach now", saved_advisor)
+        self.assertNotIn("is-recommended", saved_advisor)
         self.assertIn("Est. mix", mod.render_checkpoint_ai(traffic, "tuas"))
         legacy_day = group("4713", "2026-12-13T13:56:17+08:00")
         self.assertEqual(mod.outbound_count_notice(legacy_day, "tuas"), "")

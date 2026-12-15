@@ -58,25 +58,7 @@ async function loadData() {
     }
 
     if (needsCheckpoint || document.querySelector("[data-glance]") || document.querySelector("[data-checkpoint-ai]") || document.querySelector("[data-travel-advisor]")) {
-      Promise.allSettled([
-        fetch("./data/checkpoint-traffic.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
-        fetch("/api/checkpoint-ai", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
-      ]).then(([ghRes, apiRes]) => {
-        const ghAi = ghRes.status === "fulfilled" ? ghRes.value : null;
-        const apiAi = apiRes.status === "fulfilled" ? apiRes.value : null;
-        const tsOf = d => {
-          if (!d || !d.woodlands || !d.tuas) return 0;
-          const cams = [...(d.woodlands.cameras || []), ...(d.tuas.cameras || [])];
-          const latest = cams.map(c => c.timestamp).filter(Boolean).sort().pop() || d.last_updated || "";
-          return Date.parse(latest) || 0;
-        };
-        const candidate = tsOf(apiAi) > tsOf(ghAi) ? apiAi : ghAi;
-        if (candidate && candidate.woodlands && candidate.tuas) {
-          checkpointTraffic = candidate;
-          renderCheckpointAi();
-          renderGlance();
-        }
-      });
+      void refreshCheckpointAi();
     }
 
     if (needsCheckpoint) {
@@ -109,6 +91,31 @@ async function loadData() {
 
 function hasElement(id) {
   return Boolean(document.getElementById(id));
+}
+
+let latestAiRefresh = 0;
+
+async function refreshCheckpointAi(force = false) {
+  const requestId = ++latestAiRefresh;
+  const options = { cache: "no-store" };
+  if (typeof AbortSignal.timeout === "function") options.signal = AbortSignal.timeout(15000);
+  const [published, live] = await Promise.allSettled([
+    fetch("/data/checkpoint-traffic.json", options).then(r => r.ok ? r.json() : null),
+    fetch("/api/checkpoint-ai" + (force ? "?refresh=1" : ""), options).then(r => r.ok ? r.json() : null),
+  ]);
+  if (requestId !== latestAiRefresh) return;
+  const gh = published.value;
+  const api = live.value;
+  const latestFrame = data => Math.max(0, ...["woodlands", "tuas"].flatMap(key =>
+    (data?.[key]?.cameras || []).map(cam => Date.parse(cam.timestamp) || 0)));
+  const feeds = [gh, api].filter(data => data?.woodlands && data?.tuas);
+  if (!feeds.length) {
+    renderTravelAdvisor();
+    return;
+  }
+  checkpointTraffic = feeds.reduce((best, feed) => latestFrame(feed) > latestFrame(best) ? feed : best);
+  renderCheckpointAi();
+  renderGlance();
 }
 
 async function refreshCheckpointData(forceAi = false) {
@@ -178,29 +185,7 @@ async function refreshCheckpointData(forceAi = false) {
     updateTravelBriefing(true);
 
     // Update AI vehicle counts asynchronously in the background (check GitHub YOLOX + Cloudflare DETR live fallback)
-    const pickFresherAi = (a, b) => {
-      const tsOf = d => {
-        if (!d || !d.woodlands || !d.tuas) return 0;
-        const cams = [...(d.woodlands.cameras || []), ...(d.tuas.cameras || [])];
-        const latest = cams.map(c => c.timestamp).filter(Boolean).sort().pop() || d.last_updated || "";
-        return Date.parse(latest) || 0;
-      };
-      return tsOf(b) > tsOf(a) ? b : a;
-    };
-    Promise.allSettled([
-      fetch("./data/checkpoint-traffic.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
-      fetch("/api/checkpoint-ai" + (forceAi ? "?refresh=1" : ""), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
-    ]).then(([ghRes, apiRes]) => {
-      const ghAi = ghRes.status === "fulfilled" ? ghRes.value : null;
-      const apiAi = apiRes.status === "fulfilled" ? apiRes.value : null;
-      const best = pickFresherAi(ghAi, apiAi);
-      if (best && best.woodlands && best.tuas) {
-        checkpointTraffic = best;
-        renderCheckpointAi();
-        renderGlance();
-        updateTravelBriefing(true);
-      }
-    });
+    void refreshCheckpointAi(forceAi);
   } catch (err) {
     console.error("Live checkpoint refresh failed:", err);
 
@@ -1755,6 +1740,38 @@ function formatNextAiScan(isoStr, intervalMins = 15) {
   }
 }
 
+// Use the actual analyzed frames, not the time the JSON file was written.
+const MAX_ADVISOR_FRAME_AGE_MS = 30 * 60 * 1000;
+const MAX_ADVISOR_FRAME_SKEW_MS = 15 * 60 * 1000;
+const ADVISOR_CAMERA_IDS = { woodlands: ["2701", "2702"], tuas: ["4703", "4713"] };
+let travelAdvisorExpiry;
+let travelAdvisorReconnecting = false;
+
+function travelAdvisorFreshness(w, t, now) {
+  const timestamps = [];
+  for (const [key, route] of [["woodlands", w], ["tuas", t]]) {
+    const cameras = route.cameras;
+    if (!Array.isArray(cameras) ||
+        !ADVISOR_CAMERA_IDS[key].every(id => cameras.some(cam => String(cam.camera_id) === id))) {
+      return { reason: "camera frame times are incomplete" };
+    }
+    for (const cam of cameras) {
+      const timestamp = cam.timestamp;
+      const time = typeof timestamp === "string" && /(?:Z|[+-]\d{2}:\d{2})$/i.test(timestamp) ? Date.parse(timestamp) : NaN;
+      if (!Number.isFinite(time) || time > now) return { reason: "camera frame times could not be verified" };
+      timestamps.push(time);
+    }
+  }
+  const oldest = Math.min(...timestamps);
+  const newest = Math.max(...timestamps);
+  const expires = oldest + MAX_ADVISOR_FRAME_AGE_MS;
+  if (now >= expires) return { reason: "camera readings are out of date" };
+  if (newest - oldest > MAX_ADVISOR_FRAME_SKEW_MS) {
+    return { reason: "camera frames were taken too far apart" };
+  }
+  return { expires };
+}
+
 function renderTravelAdvisor() {
   updateTravelBriefing();
   const advisor = document.querySelector("[data-travel-advisor]");
@@ -1767,15 +1784,26 @@ function renderTravelAdvisor() {
   const tJb = Number(t.towards_jb || 0);
   const wNotice = outboundCountNotice(w, "woodlands");
   const tNotice = outboundCountNotice(t, "tuas");
-  const canCompare = !wNotice && !tNotice && Number.isFinite(w.towards_jb) && Number.isFinite(t.towards_jb);
+  const now = Date.now();
+  const freshness = travelAdvisorFreshness(w, t, now);
+  const reason = navigator.onLine === false ? "you’re offline" :
+    travelAdvisorReconnecting ? "checking for fresh camera readings" : freshness.reason;
+  const canCompare = !reason && !wNotice && !tNotice &&
+    Number.isFinite(w.towards_jb) && Number.isFinite(t.towards_jb);
   const jbRec = tJb < wJb ? "Tuas Second Link" : wJb < tJb ? "Woodlands Causeway" : "Tie - check both cameras";
-  const headline = canCompare ? `Lighter SG → JB approach now: ${jbRec}` : "No crossing recommendation — check both cameras";
+  const headline = canCompare ? `Lighter SG → JB approach now: ${jbRec}` :
+    `No crossing recommendation: ${reason || "check both cameras"}`;
   const wClass = canCompare && wJb < tJb ? " is-recommended" : "";
   const tClass = canCompare && tJb < wJb ? " is-recommended" : "";
+  const readingLabel = canCompare ? "Status" : "Last recorded status";
+  clearTimeout(travelAdvisorExpiry);
+  if (canCompare) {
+    travelAdvisorExpiry = setTimeout(renderTravelAdvisor, freshness.expires - now);
+  }
   const density = (loc, notice) => notice ? "Partial reading" : `${escapeHtml(loc.status || "—")} (${formatRoughCount(loc.total_vehicles)} est.)`;
   const outbound = (loc, notice) => notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${formatRoughCount(loc.towards_jb)})`;
 
-  const nextAdv = formatNextAiScan(checkpointTraffic.last_updated, 15);
+  const nextAdv = canCompare ? formatNextAiScan(checkpointTraffic.last_updated, 15) : "";
 
   const prevWWeather = advisor.querySelector('[data-advisor-weather="woodlands"]')?.textContent || "2hr outlook: partly cloudy · North PSI Good";
   const prevTWeather = advisor.querySelector('[data-advisor-weather="tuas"]')?.textContent || "2hr outlook: partly cloudy · West PSI Good";
@@ -1793,7 +1821,7 @@ function renderTravelAdvisor() {
     <div class="travel-advisor-grid">
       <div class="travel-route-box${wClass}">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Status: <strong>${density(w, wNotice)}</strong></span>
+        <span>${readingLabel}: <strong>${density(w, wNotice)}</strong></span>
         <span>Towards JB: ${outbound(w, wNotice)} · Towards SG: ${escapeHtml(w.towards_sg_status || "—")} (${formatRoughCount(w.towards_sg)})</span>
         <span class="ai-traffic-time">${escapeHtml(analyzedFrameLabel(w))}</span>
         <span class="travel-route-weather" data-advisor-weather="woodlands">${escapeHtml(wWeatherLine)}</span>
@@ -1801,7 +1829,7 @@ function renderTravelAdvisor() {
       </div>
       <div class="travel-route-box${tClass}">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>Status: <strong>${density(t, tNotice)}</strong></span>
+        <span>${readingLabel}: <strong>${density(t, tNotice)}</strong></span>
         <span>Towards JB: ${outbound(t, tNotice)} · Towards SG: ${escapeHtml(t.towards_sg_status || "—")} (${formatRoughCount(t.towards_sg)})</span>
         <span class="ai-traffic-time">${escapeHtml(analyzedFrameLabel(t))}</span>
         <span class="travel-route-weather" data-advisor-weather="tuas">${escapeHtml(tWeatherLine)}</span>
@@ -1810,6 +1838,27 @@ function renderTravelAdvisor() {
     </div>
     <p class="ai-traffic-disclaimer">Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ.</p>
   `;
+}
+
+function initTravelAdvisorFreshness() {
+  if (!document.querySelector("[data-travel-advisor]")) return;
+  window.addEventListener("offline", renderTravelAdvisor);
+  window.addEventListener("online", async () => {
+    travelAdvisorReconnecting = true;
+    renderTravelAdvisor();
+    try {
+      await refreshCheckpointAi();
+    } finally {
+      travelAdvisorReconnecting = false;
+      renderTravelAdvisor();
+    }
+  });
+  window.addEventListener("pageshow", renderTravelAdvisor);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    renderTravelAdvisor();
+    if (navigator.onLine !== false) void refreshCheckpointAi();
+  });
 }
 
 function formatRoughCount(value) {
@@ -1918,6 +1967,7 @@ function renderQuickInfo() {
 }
 
 applyIcons();
+initTravelAdvisorFreshness();
 loadData();
 
 function initNavMenus() {

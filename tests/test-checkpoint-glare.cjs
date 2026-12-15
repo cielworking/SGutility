@@ -3,7 +3,16 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const script = fs.readFileSync("script.js", "utf8");
 const source = script.slice(script.indexOf("function outboundCountNotice("), script.indexOf("function renderGlance()"));
+const now = Date.parse("2026-12-13T20:01:00+08:00");
+let clock = now;
+let expiry;
+class TestDate extends Date { static now() { return clock; } }
+const navigator = { onLine: true };
 const context = vm.createContext({
+  Date: TestDate,
+  navigator,
+  clearTimeout: () => { expiry = undefined; },
+  setTimeout: (fn, delay) => { expiry = {fn, delay}; return 1; },
   updateTravelBriefing: () => {},
   escapeHtml: s => String(s),
   formatTimestamp: s => String(s),
@@ -24,6 +33,7 @@ const makeGroup = (id, outbound) => ({
   counts: { car: outbound }, cameras: [{ camera_id: id, timestamp: CAM_TS }],
 });
 const woodlands = makeGroup("2701", 30);
+woodlands.cameras.push({ camera_id: "2702", timestamp: CAM_TS });
 const tuas = makeGroup("4713", 180);
 context.checkpointTraffic = { last_updated: "2026-12-13T12:01:13+00:00", woodlands, tuas };
 vm.runInContext("renderCheckpointAi()", context);
@@ -48,4 +58,46 @@ vm.runInContext("renderCheckpointAi()", context);
 assert.match(context.advisor.innerHTML, /is-recommended/);
 assert.match(context.advisor.innerHTML, /approach now: Tuas Second Link/);
 assert.match(context.panel.innerHTML, /Est\. mix/);
-console.log("Checkpoint glare live renderer passed.");
+assert.equal(expiry.delay, 25.5 * 60 * 1000);
+const render = () => vm.runInContext("renderTravelAdvisor()", context);
+const assertNoAdvice = reason => {
+  assert.match(context.advisor.innerHTML, reason);
+  assert.doesNotMatch(context.advisor.innerHTML, /is-recommended|approach now|Next AI scan/);
+  assert.match(context.advisor.innerHTML, /Last recorded status/);
+};
+const old = ts => new Date(clock - ts * 60 * 1000).toISOString();
+clock += 6 * 3600 * 1000;
+expiry.fn();
+assertNoAdvice(/out of date/);
+
+clock = now;
+navigator.onLine = false;
+render();
+assertNoAdvice(/offline/);
+navigator.onLine = true;
+render();
+assert.match(context.advisor.innerHTML, /approach now/);
+
+// A newer report timestamp and the other fresh frames don't rescue one old frame.
+context.checkpointTraffic.last_updated = new Date(clock).toISOString();
+tuas.cameras[0].timestamp = old(31);
+render();
+assertNoAdvice(/out of date/);
+tuas.cameras[0].timestamp = old(22);
+render();
+assertNoAdvice(/taken too far apart/);
+
+tuas.cameras[0].timestamp = "2026-12-13T19:56:30";
+render();
+assertNoAdvice(/could not be verified/);
+tuas.cameras[0].timestamp = new Date(clock + 60000).toISOString();
+render();
+assertNoAdvice(/could not be verified/);
+tuas.cameras[0].timestamp = CAM_TS;
+const other = tuas.cameras.pop();
+render();
+assertNoAdvice(/incomplete/);
+tuas.cameras.push(other);
+render();
+assert.match(context.advisor.innerHTML, /approach now/);
+console.log("Checkpoint glare and freshness logic passed.");

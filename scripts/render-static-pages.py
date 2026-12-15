@@ -370,26 +370,11 @@ def render_travel_advisor(traffic, weather=None):
         return '<p class="loading-state">Comparing Woodlands &amp; Tuas traffic…</p>'
     w = traffic["woodlands"]
     t = traffic["tuas"]
-    w_jb = int(w.get("towards_jb") or 0)
-    t_jb = int(t.get("towards_jb") or 0)
     w_notice = outbound_count_notice(w, "woodlands")
     t_notice = outbound_count_notice(t, "tuas")
-    compare = not (w_notice or t_notice) and w.get("towards_jb") is not None and t.get("towards_jb") is not None
-    rec = "Tuas Second Link" if t_jb < w_jb else "Woodlands Causeway" if w_jb < t_jb else "Tie - check both cameras"
-    headline = f"Lighter SG → JB approach now: {rec}" if compare else "No crossing recommendation — check both cameras"
-    w_cls = " is-recommended" if compare and w_jb < t_jb else ""
-    t_cls = " is-recommended" if compare and t_jb < w_jb else ""
-    next_adv = ""
-    try:
-        base_dt = datetime.fromisoformat(str(traffic.get("last_updated")).replace("Z", "+00:00"))
-        if base_dt.tzinfo is None:
-            base_dt = base_dt.replace(tzinfo=SGT)
-        next_dt = base_dt.astimezone(SGT) + timedelta(minutes=15)
-        h12 = next_dt.hour % 12 or 12
-        ampm = "pm" if next_dt.hour >= 12 else "am"
-        next_adv = f" · Next AI scan ~{h12}:{next_dt.strftime('%M')} {ampm}"
-    except Exception:
-        next_adv = ""
+    # Static HTML can be reopened offline at any time. Only the browser may
+    # promote these saved readings to a recommendation after checking freshness.
+    headline = "No crossing recommendation until camera times are checked"
 
     def rough(val):
         n = max(0, int(round(val or 0)))
@@ -429,20 +414,19 @@ def render_travel_advisor(traffic, weather=None):
         <span class="ai-traffic-kicker">AI Crossing Advisor · Towards JB &amp; Return</span>
         <strong>{html.escape(headline)}</strong>
       </div>
-      <span class="ai-traffic-time">{next_adv.removeprefix(" · ")}</span>
     </div>
     <div class="travel-advisor-grid">
-      <div class="travel-route-box{w_cls}">
+      <div class="travel-route-box">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Status: <strong>{density(w, w_notice)}</strong></span>
+        <span>Last recorded status: <strong>{density(w, w_notice)}</strong></span>
         <span>Towards JB: {outbound(w, w_notice)} · Towards SG: {html.escape(str(w.get("towards_sg_status") or "—"))} ({rough(w.get("towards_sg"))})</span>
         <span class="ai-traffic-time">{html.escape(analyzed_frame_label(w))}</span>
         <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: {w_fc} · North {html.escape(w_psi_str)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
-      <div class="travel-route-box{t_cls}">
+      <div class="travel-route-box">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>Status: <strong>{density(t, t_notice)}</strong></span>
+        <span>Last recorded status: <strong>{density(t, t_notice)}</strong></span>
         <span>Towards JB: {outbound(t, t_notice)} · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({rough(t.get("towards_sg"))})</span>
         <span class="ai-traffic-time">{html.escape(analyzed_frame_label(t))}</span>
         <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: {t_fc} · West {html.escape(t_psi_str)}</span>
