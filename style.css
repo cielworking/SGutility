@@ -6606,8 +6606,115 @@ kbd, code, pre {
 
 .lr-latest {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.lr-latest-label {
+  color: var(--muted);
+}
+
+.lr-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.lr-code-nfc {
+  background: color-mix(in srgb, var(--green, #10b981) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green, #10b981) 48%, transparent);
+  color: var(--green, #34d399);
+}
+
+.lr-code-fc {
+  background: color-mix(in srgb, var(--amber, #f59e0b) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber, #f59e0b) 52%, transparent);
+  color: var(--amber, #fbbf24);
+}
+
+.lr-latest-clock {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lr-time-fresh {
+  color: var(--green, #34d399);
+  font-weight: 700;
+}
+
+.lr-time-stale {
+  color: var(--amber, #f59e0b);
+  font-weight: 600;
+}
+
+.lr-window-fresh {
+  color: var(--accent, #818cf8);
+  font-weight: 700;
+}
+
+.lr-pct-nfc {
+  color: var(--green, #34d399);
+}
+
+.lr-pct-fc {
+  color: var(--amber, #fbbf24);
+}
+
+.lr-sync-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent, #818cf8) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #818cf8) 32%, transparent);
+}
+
+.lr-sync-meta strong {
+  color: var(--accent, #a5b4fc);
+}
+
+.lr-sync-next {
+  color: var(--muted);
+}
+
+.lr-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green, #34d399);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green, #34d399) 25%, transparent);
+  flex: 0 0 auto;
+}
+
+.lr-btn-nfc {
+  border-color: color-mix(in srgb, var(--green, #10b981) 45%, var(--border, #334155)) !important;
+}
+
+.lr-btn-nfc kbd {
+  color: var(--green, #34d399);
+  border-color: color-mix(in srgb, var(--green, #10b981) 50%, transparent);
+}
+
+.lr-btn-fc {
+  border-color: color-mix(in srgb, var(--amber, #f59e0b) 48%, var(--border, #334155)) !important;
+}
+
+.lr-btn-fc kbd {
+  color: var(--amber, #fbbf24);
+  border-color: color-mix(in srgb, var(--amber, #f59e0b) 55%, transparent);
 }
 
 .lr-breakdown {

@@ -60,9 +60,23 @@
 
     var nfcWidth = activeStats.total > 0 ? activeStats.nfc_pct : 0;
     var fcWidth = activeStats.total > 0 ? activeStats.fc_pct : 0;
-    var latestHtml = lane.latest
-      ? "Latest: <strong>" + escapeHtml(lane.latest.code) + "</strong> · " + escapeHtml(formatSgtTime(lane.latest.ts))
-      : "No reports today · Tap below to update";
+    var latestHtml = "No reports today · Tap below to update";
+    if (lane.latest) {
+      var latestIsFc = lane.latest.status === "fc";
+      var latestMinsAgo = Math.max(0, Math.round((Date.now() - lane.latest.ts) / 60000));
+      var freshnessClass = latestMinsAgo <= 90 ? "lr-time-fresh" : "lr-time-stale";
+      var codeClass = latestIsFc ? "lr-code-fc" : "lr-code-nfc";
+      var relText = latestMinsAgo < 1 ? "just now" : latestMinsAgo < 60 ? latestMinsAgo + "m ago" : Math.floor(latestMinsAgo / 60) + "h " + (latestMinsAgo % 60) + "m ago";
+      latestHtml =
+        '<span class="lr-latest-label">Latest:</span> ' +
+        '<strong class="lr-code-pill ' + codeClass + '">' + escapeHtml(lane.latest.code) + '</strong> ' +
+        '<span class="lr-latest-clock">' + escapeHtml(formatSgtClock(lane.latest.ts)) + '</span> ' +
+        '<span class="' + freshnessClass + '">(' + escapeHtml(relText) + ')</span>';
+    }
+
+    var windowClass = recent.total > 0 ? "lr-window-fresh" : "lr-window-older";
+    var nfcPctClass = activeStats.nfc_pct > 0 ? "lr-pct-nfc" : "";
+    var fcPctClass = activeStats.fc_pct > 0 ? "lr-pct-fc" : "";
 
     return (
       '<article class="lr-card" data-lane="' + escapeHtml(laneId) + '">' +
@@ -80,8 +94,8 @@
             '<span class="lr-meter-fc" style="width:' + fcWidth + '%"></span>' +
           '</div>' +
           '<div class="lr-meter-meta">' +
-            '<span>' + escapeHtml(windowLabel) + ': <strong>' + activeStats.total + '</strong> ' + (activeStats.total === 1 ? 'vote' : 'votes') + '</span>' +
-            '<span>' + escapeHtml(lane.nfcCode) + ' ' + activeStats.nfc_pct + '% · ' + escapeHtml(lane.fcCode) + ' ' + activeStats.fc_pct + '%</span>' +
+            '<span class="' + windowClass + '">' + escapeHtml(windowLabel) + ': <strong>' + activeStats.total + '</strong> ' + (activeStats.total === 1 ? 'vote' : 'votes') + '</span>' +
+            '<span><strong class="' + nfcPctClass + '">' + escapeHtml(lane.nfcCode) + ' ' + activeStats.nfc_pct + '%</strong> · <strong class="' + fcPctClass + '">' + escapeHtml(lane.fcCode) + ' ' + activeStats.fc_pct + '%</strong></span>' +
           '</div>' +
         '</div>' +
 
@@ -134,16 +148,16 @@
       var intervalMins = Number(syncMeta.interval_mins || 15);
       var nextCheckClock = formatSgtClock(syncMeta.last_synced_at + intervalMins * 60000);
       syncLineHtml =
-        '<p class="lr-sub lr-sync-meta">Last checked: <strong>' +
+        '<p class="lr-sync-meta"><span class="lr-sync-dot" aria-hidden="true"></span>Last checked: <strong>' +
         escapeHtml(formatSgtTime(syncMeta.last_synced_at)) +
         "</strong>" +
-        (nextCheckClock ? " · Next check ~" + escapeHtml(nextCheckClock) : "") +
+        (nextCheckClock ? ' <span class="lr-sync-next">· Next check ~' + escapeHtml(nextCheckClock) + "</span>" : "") +
         "</p>";
     } else if (data && data.updated_at) {
       var fetchedMs = Date.parse(data.updated_at);
       if (fetchedMs) {
         syncLineHtml =
-          '<p class="lr-sub lr-sync-meta">Live board refreshed: <strong>' +
+          '<p class="lr-sync-meta"><span class="lr-sync-dot" aria-hidden="true"></span>Live board refreshed: <strong>' +
           escapeHtml(formatSgtClock(fetchedMs)) +
           "</strong></p>";
       }
