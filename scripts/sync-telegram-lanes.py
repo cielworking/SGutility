@@ -24,7 +24,8 @@ API_URL = os.environ.get(
     "LANE_REPORTS_API_URL", "https://sgalerts-lane-reports.sgalerts.workers.dev"
 ).strip()
 USER_AGENT = "SGAlerts-LaneSync/1.0 (+https://sgalerts.com)"
-MAX_FETCH_LIMIT = 200
+MAX_FETCH_LIMIT = 300
+MAX_INITIAL_FETCH_LIMIT = 1500
 MAX_MESSAGE_LENGTH = 180
 
 VALID_CODES = {
@@ -241,7 +242,8 @@ async def fetch_today_telegram_messages(
             if min_id == 0 and idx == 0 and legacy_min_id > 0 and not cursor_map:
                 min_id = legacy_min_id
 
-            async for msg in client.iter_messages(entity, limit=MAX_FETCH_LIMIT, min_id=min_id):
+            fetch_limit = MAX_INITIAL_FETCH_LIMIT if min_id == 0 else MAX_FETCH_LIMIT
+            async for msg in client.iter_messages(entity, limit=fetch_limit, min_id=min_id):
                 if not msg or not msg.date:
                     continue
                 msg_dt = msg.date if msg.date.tzinfo else msg.date.replace(tzinfo=timezone.utc)
