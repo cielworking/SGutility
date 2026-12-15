@@ -11,16 +11,24 @@
       .replace(/"/g, "&quot;");
   }
 
-  function formatSgtTime(tsMs) {
-    if (!tsMs) return "No reports yet today";
+  function formatSgtClock(tsMs) {
+    if (!tsMs) return "";
     try {
-      var d = new Date(tsMs);
-      var timeStr = d.toLocaleTimeString("en-SG", {
+      return new Date(tsMs).toLocaleTimeString("en-SG", {
         timeZone: "Asia/Singapore",
         hour: "numeric",
         minute: "2-digit",
         hour12: true,
-      });
+      }) + " SGT";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function formatSgtTime(tsMs) {
+    if (!tsMs) return "No reports yet today";
+    try {
+      var timeStr = formatSgtClock(tsMs);
       var minsAgo = Math.max(0, Math.round((Date.now() - tsMs) / 60000));
       var rel = minsAgo < 1 ? "just now" : minsAgo < 60 ? minsAgo + "m ago" : Math.floor(minsAgo / 60) + "h " + (minsAgo % 60) + "m ago";
       return timeStr + " (" + rel + ")";
@@ -120,12 +128,34 @@
       ? '<div class="lr-toast ' + (isError ? 'lr-toast-err' : 'lr-toast-ok') + '" role="status">' + escapeHtml(message) + '</div>'
       : "";
 
+    var syncMeta = data && data.sync;
+    var syncLineHtml = "";
+    if (syncMeta && syncMeta.last_synced_at) {
+      var intervalMins = Number(syncMeta.interval_mins || 15);
+      var nextCheckClock = formatSgtClock(syncMeta.last_synced_at + intervalMins * 60000);
+      syncLineHtml =
+        '<p class="lr-sub lr-sync-meta">Last checked: <strong>' +
+        escapeHtml(formatSgtTime(syncMeta.last_synced_at)) +
+        "</strong>" +
+        (nextCheckClock ? " · Next check ~" + escapeHtml(nextCheckClock) : "") +
+        "</p>";
+    } else if (data && data.updated_at) {
+      var fetchedMs = Date.parse(data.updated_at);
+      if (fetchedMs) {
+        syncLineHtml =
+          '<p class="lr-sub lr-sync-meta">Live board refreshed: <strong>' +
+          escapeHtml(formatSgtClock(fetchedMs)) +
+          "</strong></p>";
+      }
+    }
+
     section.innerHTML =
       '<div class="lr-header">' +
         '<div>' +
           '<p class="eyebrow">Anonymous Community Reports · ' + escapeHtml(dateLabel) + ' · Resets 00:00 SGT</p>' +
           '<h2>' + escapeHtml(title) + '</h2>' +
           '<p class="lr-sub">Tap a button only when safe &amp; stationary. 100% anonymous — no login, no history stored past midnight SGT.</p>' +
+          syncLineHtml +
         '</div>' +
         '<button type="button" class="lr-refresh-btn" data-lr-refresh="1">Refresh</button>' +
       '</div>' +

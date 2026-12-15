@@ -1,8 +1,10 @@
 const CORS = {
   "Access-Control-Allow-Origin": "https://sgalerts.com",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
+
+const SYNC_INTERVAL_MINS = 15;
 
 const VALID_CODES = {
   WLFC: { checkpoint: "woodlands", lane: "WL", status: "fc" },
@@ -33,9 +35,29 @@ function getSgtDateInfo(nowMs = Date.now()) {
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
   const dateKey = `${y}-${m}-${day}`;
+  const todayStartSgtMs = Date.UTC(y, d.getUTCMonth(), d.getUTCDate(), 0, 0, 0) - 8 * 3600 * 1000;
   const nextMidnightSgtMs = Date.UTC(y, d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0) - 8 * 3600 * 1000;
   const ttlSeconds = Math.max(120, Math.ceil((nextMidnightSgtMs - nowMs) / 1000) + 60);
-  return { dateKey, ttlSeconds };
+  return { dateKey, todayStartSgtMs, ttlSeconds };
+}
+
+function constantTimeEqual(a, b) {
+  const strA = String(a || "");
+  const strB = String(b || "");
+  if (!strA || strA.length !== strB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < strA.length; i++) {
+    diff |= strA.charCodeAt(i) ^ strB.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function isAuthorizedIngest(request, env) {
+  const secret = String(env.LANE_INGEST_SECRET || "").trim();
+  if (!secret) return false;
+  const auth = String(request.headers.get("Authorization") || "").trim();
+  if (!auth.startsWith("Bearer ")) return false;
+  return constantTimeEqual(auth.slice(7).trim(), secret);
 }
 
 async function hashIp(ip, salt) {
@@ -46,7 +68,7 @@ async function hashIp(ip, salt) {
     .join("");
 }
 
-function summarize(reports, nowMs, dateKey) {
+function summarize(reports, nowMs, dateKey, syncMeta = null, includeInternal = false) {
   const cutoff = nowMs - RECENT_WINDOW_MS;
   const lanes = {};
 
@@ -91,11 +113,22 @@ function summarize(reports, nowMs, dateKey) {
     };
   }
 
+  const sync = syncMeta && syncMeta.last_synced_at
+    ? {
+        last_synced_at: syncMeta.last_synced_at,
+        interval_mins: SYNC_INTERVAL_MINS,
+        ...(includeInternal ? { last_tg_msg_id: Number(syncMeta.last_tg_msg_id || 0) } : {}),
+      }
+    : includeInternal
+      ? { last_synced_at: null, interval_mins: SYNC_INTERVAL_MINS, last_tg_msg_id: 0 }
+      : null;
+
   return {
     date_sgt: dateKey,
     recent_window_mins: 90,
     resets_at: "00:00 SGT daily",
     updated_at: new Date(nowMs).toISOString(),
+    sync,
     lanes,
   };
 }
@@ -118,13 +151,19 @@ export default {
     }
 
     const nowMs = Date.now();
-    const { dateKey, ttlSeconds } = getSgtDateInfo(nowMs);
+    const { dateKey, todayStartSgtMs, ttlSeconds } = getSgtDateInfo(nowMs);
     const kvKey = `reports:${dateKey}`;
+    const syncKey = `sync:${dateKey}`;
+    const hasAuthHeader = Boolean(request.headers.get("Authorization"));
+    const authorized = hasAuthHeader && isAuthorizedIngest(request, env);
 
     if (request.method === "GET") {
-      const raw = await env.LANE_REPORTS.get(kvKey, "json");
+      const [raw, syncMeta] = await Promise.all([
+        env.LANE_REPORTS.get(kvKey, "json"),
+        env.LANE_REPORTS.get(syncKey, "json"),
+      ]);
       const list = Array.isArray(raw) ? raw : [];
-      return jsonResponse(summarize(list, nowMs, dateKey));
+      return jsonResponse(summarize(list, nowMs, dateKey, syncMeta, authorized));
     }
 
     if (request.method === "POST") {
@@ -133,6 +172,104 @@ export default {
         body = await request.json();
       } catch {
         return jsonResponse({ error: "Invalid JSON body" }, 400);
+      }
+
+      // Authenticated batch ingest from cloud Telegram sync workflow
+      if (body.mode === "batch_ingest" || hasAuthHeader) {
+        if (!authorized) {
+          return jsonResponse({ error: "Unauthorized" }, 401);
+        }
+
+        const [raw, prevSync] = await Promise.all([
+          env.LANE_REPORTS.get(kvKey, "json"),
+          env.LANE_REPORTS.get(syncKey, "json"),
+        ]);
+        const list = Array.isArray(raw) ? raw : [];
+        const seenMsgIds = new Set(
+          list.map((item) => item && item.msg_id).filter((id) => Number.isFinite(Number(id)))
+        );
+
+        const incoming = Array.isArray(body.reports) ? body.reports : [];
+        const sortedIncoming = [...incoming].sort((a, b) => Number(a?.ts || 0) - Number(b?.ts || 0));
+
+        let ingested = 0;
+        let skipped = 0;
+        const cooldownMs = COOLDOWN_SECONDS * 1000;
+
+        for (const entry of sortedIncoming) {
+          const code = String(entry?.code || "").trim().toUpperCase();
+          const spec = VALID_CODES[code];
+          if (!spec) {
+            skipped++;
+            continue;
+          }
+
+          const msgId = Number(entry?.msg_id || 0);
+          if (msgId > 0 && seenMsgIds.has(msgId)) {
+            skipped++;
+            continue;
+          }
+
+          const rawTs = Number(entry?.ts || 0);
+          // Only accept timestamps from today (SGT) up to 5 mins in the future for clock skew
+          if (rawTs > 0 && rawTs < todayStartSgtMs) {
+            skipped++;
+            continue;
+          }
+          const ts = rawTs >= todayStartSgtMs && rawTs <= nowMs + 5 * 60 * 1000 ? rawTs : nowMs;
+          const senderHash = String(entry?.sender_hash || "").trim().slice(0, 16);
+
+          if (senderHash) {
+            const recentlyReported = list.some(
+              (item) =>
+                item &&
+                item.sender_hash === senderHash &&
+                VALID_CODES[item.code]?.lane === spec.lane &&
+                Math.abs(ts - Number(item.ts || 0)) < cooldownMs
+            );
+            if (recentlyReported) {
+              skipped++;
+              continue;
+            }
+          }
+
+          const record = { code, ts, src: "tg" };
+          if (msgId > 0) {
+            record.msg_id = msgId;
+            seenMsgIds.add(msgId);
+          }
+          if (senderHash) record.sender_hash = senderHash;
+          list.push(record);
+          ingested++;
+        }
+
+        list.sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
+        const trimmed = list.slice(-MAX_REPORTS_PER_DAY);
+
+        const prevLastMsgId = Number(prevSync?.last_tg_msg_id || 0);
+        const nextLastMsgId = Math.max(prevLastMsgId, Number(body.last_tg_msg_id || 0));
+        const nextSyncMeta = {
+          last_synced_at: nowMs,
+          last_tg_msg_id: nextLastMsgId,
+          last_ingested_count: ingested,
+        };
+
+        const writes = [
+          env.LANE_REPORTS.put(syncKey, JSON.stringify(nextSyncMeta), { expirationTtl: ttlSeconds }),
+        ];
+        if (ingested > 0) {
+          writes.push(
+            env.LANE_REPORTS.put(kvKey, JSON.stringify(trimmed), { expirationTtl: ttlSeconds })
+          );
+        }
+        await Promise.all(writes);
+
+        return jsonResponse({
+          ok: true,
+          ingested,
+          skipped,
+          ...summarize(trimmed, nowMs, dateKey, nextSyncMeta, true),
+        });
       }
 
       const code = String(body.code || "").trim().toUpperCase();
@@ -146,19 +283,25 @@ export default {
       const rlKey = `rl:${dateKey}:${spec.lane}:${ipHash}`;
       const existingRl = await env.LANE_REPORTS.get(rlKey);
       if (existingRl) {
-        const raw = await env.LANE_REPORTS.get(kvKey, "json");
+        const [raw, syncMeta] = await Promise.all([
+          env.LANE_REPORTS.get(kvKey, "json"),
+          env.LANE_REPORTS.get(syncKey, "json"),
+        ]);
         const list = Array.isArray(raw) ? raw : [];
         return jsonResponse(
           {
             error: "You already reported this lane recently. Please wait 10 minutes before updating again.",
             cooldown: true,
-            ...summarize(list, nowMs, dateKey),
+            ...summarize(list, nowMs, dateKey, syncMeta),
           },
           429
         );
       }
 
-      const raw = await env.LANE_REPORTS.get(kvKey, "json");
+      const [raw, syncMeta] = await Promise.all([
+        env.LANE_REPORTS.get(kvKey, "json"),
+        env.LANE_REPORTS.get(syncKey, "json"),
+      ]);
       const list = Array.isArray(raw) ? raw : [];
       list.push({ code, ts: nowMs });
       const trimmed = list.slice(-MAX_REPORTS_PER_DAY);
@@ -168,7 +311,7 @@ export default {
         env.LANE_REPORTS.put(rlKey, "1", { expirationTtl: COOLDOWN_SECONDS }),
       ]);
 
-      return jsonResponse({ ok: true, recorded: code, ...summarize(trimmed, nowMs, dateKey) });
+      return jsonResponse({ ok: true, recorded: code, ...summarize(trimmed, nowMs, dateKey, syncMeta) });
     }
 
     return jsonResponse({ error: "Method not allowed" }, 405);

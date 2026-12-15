@@ -1,0 +1,42 @@
+name: Sync Telegram Lane Reports
+
+on:
+  schedule:
+    # Fallback schedule; primary 15-min trigger is dispatched reliably by Cloudflare Cron (sgalerts-ai)
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-telegram-lanes
+  cancel-in-progress: true
+
+jobs:
+  sync-lanes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install lightweight sync dependencies
+        run: pip install --no-cache-dir telethon requests
+
+      - name: Sync today's Telegram lane reports to Cloudflare Worker
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
+          TG_GROUP: ${{ secrets.TG_GROUP }}
+          LANE_INGEST_SECRET: ${{ secrets.LANE_INGEST_SECRET }}
+        run: python scripts/sync-telegram-lanes.py
