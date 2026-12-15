@@ -31,69 +31,79 @@ def clean_text(value):
     return str(value).strip()
 
 
-def main():
+def fetch_bto_projects():
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True
         )
-
-        context = browser.new_context(
-            user_agent=(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/148.0.0.0 Safari/537.36"
+        try:
+            context = browser.new_context(
+                user_agent=(
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/148.0.0.0 Safari/537.36"
+                )
             )
-        )
 
-        page = context.new_page()
+            page = context.new_page()
 
-        print("Opening HDB Flat Portal...")
+            print("Opening HDB Flat Portal...")
 
-        page.goto(
-            SOURCE_URL,
-            wait_until="networkidle",
-            timeout=60000
-        )
+            page.goto(
+                SOURCE_URL,
+                wait_until="domcontentloaded",
+                timeout=45000
+            )
 
-        page.wait_for_timeout(5000)
+            page.wait_for_timeout(6000)
 
-        xsrf_token = None
+            xsrf_token = None
 
-        for cookie in context.cookies():
-            if cookie["name"] == "XSRF-TOKEN":
-                xsrf_token = cookie["value"]
-                break
+            for cookie in context.cookies():
+                if cookie["name"] == "XSRF-TOKEN":
+                    xsrf_token = cookie["value"]
+                    break
 
-        print(f"XSRF token found: {bool(xsrf_token)}")
+            print(f"XSRF token found: {bool(xsrf_token)}")
 
-        result = page.evaluate(
-            """
-            async (xsrfToken) => {
-              const response = await fetch(
-                "https://api.homes.hdb.gov.sg/flatback/public/v1/launch/getUpcomingProjects",
-                {
-                  method: "POST",
-                  credentials: "include",
-                  headers: {
-                    "Accept": "application/json, text/plain, */*",
-                    "Content-Type": "application/json",
-                    "X-XSRF-TOKEN": xsrfToken || ""
-                  },
-                  body: "{}"
+            return page.evaluate(
+                """
+                async (xsrfToken) => {
+                  const response = await fetch(
+                    "https://api.homes.hdb.gov.sg/flatback/public/v1/launch/getUpcomingProjects",
+                    {
+                      method: "POST",
+                      credentials: "include",
+                      headers: {
+                        "Accept": "application/json, text/plain, */*",
+                        "Content-Type": "application/json",
+                        "X-XSRF-TOKEN": xsrfToken || ""
+                      },
+                      body: "{}"
+                    }
+                  );
+
+                  if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                  }
+
+                  return await response.json();
                 }
-              );
+                """,
+                xsrf_token
+            )
+        finally:
+            browser.close()
 
-              if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-              }
 
-              return await response.json();
-            }
-            """,
-            xsrf_token
-        )
-
-        browser.close()
+def main():
+    try:
+        result = fetch_bto_projects()
+    except Exception as exc:
+        if OUTPUT_FILE.exists():
+            print(f"Warning: HDB Flat Portal fetch failed ({exc}). Keeping existing {OUTPUT_FILE}.")
+            return
+        raise
 
     if not isinstance(result, list):
         raise RuntimeError("Unexpected BTO API response format.")
