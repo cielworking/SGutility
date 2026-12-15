@@ -140,6 +140,15 @@ def outbound_count_notice(loc, key):
         return "Count unavailable: no verified camera frame"
 
 
+def woodlands_inbound_text(loc):
+    count = loc.get("towards_sg")
+    if type(count) is not int or count < 0:
+        return "Reading unavailable"
+    status = loc.get("towards_sg_status") or "Unknown"
+    warning = "; dense queues can be undercounted" if status == "Heavy" else ""
+    return f"{status} ({count} detected{warning})"
+
+
 def analyzed_frame_label(loc):
     frames = []
     for cam in loc.get("cameras", []):
@@ -159,6 +168,7 @@ def render_checkpoint_ai(traffic, location_key):
     loc = traffic.get(location_key) or {}
     notice = outbound_count_notice(loc, location_key)
     status = "Partial reading" if notice else str(loc.get("status") or "Unknown")
+    hide_total = notice or location_key == "woodlands"
     status_slug = re.sub(r"[^a-z]+", "-", status.lower()).strip("-") or "unknown"
     counts = loc.get("counts") or {}
     cars = int(counts.get("car") or 0)
@@ -196,9 +206,10 @@ def render_checkpoint_ai(traffic, location_key):
             return f"~{(n // 10) * 10}+"
         return f"~{(n // 20) * 20}+"
 
-    status_count = html.escape(status) if notice else f"{html.escape(status)} ({rough(total)} est.)"
+    inbound = html.escape(woodlands_inbound_text(loc)) if location_key == "woodlands" else f"{sg_status} ({rough(to_sg)})"
+    status_count = html.escape(status) if hide_total else f"{html.escape(status)} ({rough(total)} est.)"
     outbound = html.escape(notice) if notice else f"{jb_status} ({rough(to_jb)})"
-    mix = "" if notice else (
+    mix = "" if hide_total else (
         f"<span><strong>Est. mix:</strong> {rough(cars)} cars · {rough(motos)} bikes · {rough(heavy)} buses/trucks</span>"
     )
     note = "Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ."
@@ -213,7 +224,7 @@ def render_checkpoint_ai(traffic, location_key):
       </div>
       <div class="ai-traffic-stats">
         <span><strong>Towards JB:</strong> {outbound}</span>
-        <span><strong>Towards SG:</strong> {sg_status} ({rough(to_sg)})</span>
+        <span><strong>Towards SG:</strong> {inbound}</span>
         {mix}
       </div>
       <p class="ai-traffic-disclaimer">{note}</p>
@@ -298,7 +309,9 @@ def render_travel_briefing(checkpoints, traffic, weather):
         psi_str = f"{psi_val} ({psi_band(psi_val)})" if isinstance(psi_val, (int, float)) else "—"
         pm25_str = f"{pm25_val} µg/m³ ({pm25_band(pm25_val)})" if isinstance(pm25_val, (int, float)) else "—"
 
-        if notice:
+        if loc_key == "woodlands" and loc_t:
+            road_detail = f"Towards JB: {to_jb} ({jb_st}). Towards SG: {html.escape(woodlands_inbound_text(loc_t))}."
+        elif notice:
             road_detail = f"Towards JB: {html.escape(notice)}. Towards SG: {to_sg} ({sg_st})."
         else:
             road_detail = f"AI estimates <strong>{total} visible vehicles</strong> ({status}) across {html.escape(approach_road)} - {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st})."
@@ -431,8 +444,8 @@ def render_travel_advisor(traffic, weather=None):
     <div class="travel-advisor-grid">
       <div class="travel-route-box">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Last recorded status: <strong>{density(w, w_notice)}</strong></span>
-        <span>Towards JB: {outbound(w, w_notice)} · Towards SG: {html.escape(str(w.get("towards_sg_status") or "—"))} ({rough(w.get("towards_sg"))})</span>
+        <span>Last recorded status: <strong>{html.escape(str(w.get("status") or "Unknown"))}</strong></span>
+        <span>Towards JB: {outbound(w, w_notice)} · Towards SG: {html.escape(woodlands_inbound_text(w))}</span>
         <span class="ai-traffic-time">{html.escape(analyzed_frame_label(w))}</span>
         <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: {w_fc} · North {html.escape(w_psi_str)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>

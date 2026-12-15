@@ -67,6 +67,25 @@ class CheckpointGlareTests(unittest.TestCase):
         self.assertIsNone(history["by_day_hour"][0]["tuas_avg_load"])
         self.assertEqual(history["by_day_hour"][0]["woodlands_avg_load"], 4)
 
+    def test_woodlands_inbound_reports_detections_not_full_queue(self):
+        mod = load("render-static-pages.py")
+        wood = group("2701")
+        wood.update(towards_sg=42, towards_sg_status="Heavy", total_vehicles=303)
+        traffic = {"last_updated": GENERATED, "woodlands": wood, "tuas": group("4713")}
+        for rendered in (
+            mod.render_checkpoint_ai(traffic, "woodlands"),
+            mod.render_travel_advisor(traffic),
+            mod.render_travel_briefing({}, traffic, {}),
+        ):
+            self.assertIn("Heavy (42 detected; dense queues can be undercounted)", rendered)
+            self.assertNotIn("~300+", rendered)
+            self.assertNotIn("303 visible vehicles", rendered)
+        self.assertNotIn("Est. mix", mod.render_checkpoint_ai(traffic, "woodlands"))
+        wood.update(towards_sg=0, towards_sg_status="Smooth")
+        self.assertEqual(mod.woodlands_inbound_text(wood), "Smooth (0 detected)")
+        wood["towards_sg"] = None
+        self.assertEqual(mod.woodlands_inbound_text(wood), "Reading unavailable")
+
     def test_tuas_camera_only_glare_estimate(self):
         mod = load("render-static-pages.py")
         tuas = group("4713")

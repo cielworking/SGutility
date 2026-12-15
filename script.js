@@ -1603,6 +1603,14 @@ function outboundCountNotice(loc, key) {
   return hourSgt >= 19 || hourSgt < 7 ? "Nighttime count not verified" : "";
 }
 
+function woodlandsInboundText(loc) {
+  const count = loc.towards_sg;
+  if (!Number.isInteger(count) || count < 0) return "Reading unavailable";
+  const status = loc.towards_sg_status || "Unknown";
+  const warning = status === "Heavy" ? "; dense queues can be undercounted" : "";
+  return `${status} (${count} detected${warning})`;
+}
+
 function analyzedFrameLabel(loc) {
   const frames = (loc?.cameras || []).filter(c => c.camera_id && Number.isFinite(Date.parse(c.timestamp || "")));
   const times = new Set(frames.map(c => Date.parse(c.timestamp)));
@@ -1641,7 +1649,9 @@ function updateTravelBriefing(force = false) {
       const toSg = Number(loc.towards_sg || 0);
       const jbSt = escapeHtml(loc.towards_jb_status || "Smooth");
       const sgSt = escapeHtml(loc.towards_sg_status || "Smooth");
-      const detail = notice
+      const detail = key === "woodlands"
+        ? `Towards JB: ${toJb} (${jbSt}). Towards SG: ${escapeHtml(woodlandsInboundText(loc))}.`
+        : notice
         ? `Towards JB: ${escapeHtml(notice)}. Towards SG: ${toSg} (${sgSt}).`
         : `AI estimates <strong>${total} visible vehicles</strong> (${status}) across ${escapeHtml(road)} - ${toJb} towards JB (${jbSt}) and ${toSg} into Singapore (${sgSt}).`;
       roadEl.innerHTML = `${detail} ${escapeHtml(analyzedFrameLabel(loc))}. Road camera density only, not customs queue. <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
@@ -1835,8 +1845,8 @@ function renderTravelAdvisor() {
     <div class="travel-advisor-grid">
       <div class="travel-route-box${wClass}">
         <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>${readingLabel}: <strong>${density(w, wNotice)}</strong></span>
-        <span>Towards JB: ${outbound(w, wNotice)} · Towards SG: ${escapeHtml(w.towards_sg_status || "—")} (${formatRoughCount(w.towards_sg)})</span>
+        <span>${readingLabel}: <strong>${escapeHtml(w.status || "Unknown")}</strong></span>
+        <span>Towards JB: ${outbound(w, wNotice)} · Towards SG: ${escapeHtml(woodlandsInboundText(w))}</span>
         <span class="ai-traffic-time">${escapeHtml(analyzedFrameLabel(w))}</span>
         <span class="travel-route-weather" data-advisor-weather="woodlands">${escapeHtml(wWeatherLine)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
@@ -1893,6 +1903,9 @@ function renderCheckpointAi() {
     panel.hidden = false;
     const notice = outboundCountNotice(loc, key);
     const status = notice ? "Partial reading" : String(loc.status || "Unknown");
+    const hideTotal = notice || key === "woodlands";
+    const inbound = key === "woodlands" ? escapeHtml(woodlandsInboundText(loc)) :
+      `${escapeHtml(loc.towards_sg_status || "—")} (${formatRoughCount(loc.towards_sg)})`;
     const slug = status.toLowerCase().replace(/[^a-z]+/g, "-") || "unknown";
     const counts = loc.counts || {};
     const heavy = Number(counts.bus || 0) + Number(counts.truck || 0);
@@ -1908,12 +1921,12 @@ function renderCheckpointAi() {
           <strong>${escapeHtml(status)}</strong>
           <span class="ai-traffic-time"> · ${escapeHtml(analyzedFrameLabel(loc))}${nextScanTxt}</span>
         </div>
-        <span class="ai-status-pill is-${escapeHtml(slug)}">${escapeHtml(status)}${notice ? "" : ` (${formatRoughCount(loc.total_vehicles)} est.)`}</span>
+        <span class="ai-status-pill is-${escapeHtml(slug)}">${escapeHtml(status)}${hideTotal ? "" : ` (${formatRoughCount(loc.total_vehicles)} est.)`}</span>
       </div>
       <div class="ai-traffic-stats">
         <span><strong>Towards JB:</strong> ${notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${formatRoughCount(loc.towards_jb)})`}</span>
-        <span><strong>Towards SG:</strong> ${escapeHtml(loc.towards_sg_status || "—")} (${formatRoughCount(loc.towards_sg)})</span>
-        ${notice ? "" : `<span><strong>Est. mix:</strong> ${formatRoughCount(counts.car)} cars · ${formatRoughCount(counts.motorcycle)} bikes · ${formatRoughCount(heavy)} buses/trucks</span>`}
+        <span><strong>Towards SG:</strong> ${inbound}</span>
+        ${hideTotal ? "" : `<span><strong>Est. mix:</strong> ${formatRoughCount(counts.car)} cars · ${formatRoughCount(counts.motorcycle)} bikes · ${formatRoughCount(heavy)} buses/trucks</span>`}
       </div>
       <p class="ai-traffic-disclaimer">Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ.</p>
     `;
@@ -1929,7 +1942,7 @@ function renderGlance() {
   const tLoc = checkpointTraffic?.tuas;
   const wLabel = woodlands
     ? (wLoc?.status ? `${woodlands} cams · ${wLoc.status}` : `${woodlands} cams live`)
-    : (wLoc?.status ? `${wLoc.status} (${Number(wLoc.total_vehicles || 0)} vehicles)` : "Check live");
+    : (wLoc?.status ? `${wLoc.status}` : "Check live");
   const tLabel = outboundCountNotice(tLoc, "tuas") && tLoc ? "Tuas outbound count unavailable" : tuas
     ? (tLoc?.status ? `${tuas} cams · ${tLoc.status}` : `${tuas} cams live`)
     : (tLoc?.status ? `${tLoc.status} (${Number(tLoc.total_vehicles || 0)} vehicles)` : "Check live");

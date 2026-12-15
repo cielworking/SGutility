@@ -110,4 +110,16 @@ assertNoAdvice(/incomplete/);
 tuas.cameras.push(other);
 render();
 assert.match(context.advisor.innerHTML, /approach now/);
-console.log("Checkpoint glare and freshness logic passed.");
+woodlands.towards_sg = 42;
+woodlands.towards_sg_status = "Heavy";
+woodlands.total_vehicles = 303;
+context.panel.dataset.checkpointAi = "woodlands";
+vm.runInContext("renderCheckpointAi()", context);
+for (const html of [context.panel.innerHTML, context.advisor.innerHTML]) {
+  assert.match(html, /Heavy \(42 detected; dense queues can be undercounted\)/);
+  assert.doesNotMatch(html, /~300\+|Est\. mix/);
+}
+woodlands.towards_sg = null;
+vm.runInContext("renderCheckpointAi()", context);
+assert.match(context.panel.innerHTML, /Reading unavailable/);
+console.log("Checkpoint glare, freshness and inbound detection labels passed.");
