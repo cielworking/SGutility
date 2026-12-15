@@ -20,7 +20,10 @@ from typing import Iterable
 import requests
 
 SGT = timezone(timedelta(hours=8))
-API_URL = os.environ.get("LANE_REPORTS_API_URL", "https://sgalerts.com/api/lane-reports").strip()
+API_URL = os.environ.get(
+    "LANE_REPORTS_API_URL", "https://sgalerts-lane-reports.sgalerts.workers.dev"
+).strip()
+USER_AGENT = "SGAlerts-LaneSync/1.0 (+https://sgalerts.com)"
 MAX_FETCH_LIMIT = 200
 MAX_MESSAGE_LENGTH = 180
 
@@ -148,7 +151,10 @@ def fetch_last_msg_id(api_url: str, secret: str) -> int:
     """Read today's last processed Telegram message ID from the Worker."""
     resp = requests.get(
         api_url,
-        headers={"Authorization": f"Bearer {secret}"},
+        headers={
+            "Authorization": f"Bearer {secret}",
+            "User-Agent": USER_AGENT,
+        },
         timeout=15,
     )
     resp.raise_for_status()
@@ -164,6 +170,7 @@ def post_ingest_batch(api_url: str, secret: str, payload: dict) -> dict:
         headers={
             "Authorization": f"Bearer {secret}",
             "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
         },
         json=payload,
         timeout=20,
