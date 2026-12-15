@@ -104,20 +104,39 @@ def parse_lane_codes(text: str | None) -> list[str]:
     return found
 
 
+def parse_group_refs(raw: str) -> list[str]:
+    """Split comma/newline-separated TG_GROUP values into clean unique refs."""
+    refs: list[str] = []
+    seen: set[str] = set()
+    for part in re.split(r"[,\n;]+", raw or ""):
+        item = part.strip()
+        if item and item not in seen:
+            seen.add(item)
+            refs.append(item)
+    return refs
+
+
 def build_ingest_payload(
     messages: Iterable[dict],
     date_key: str,
     day_start_ms: int,
     prev_last_msg_id: int = 0,
+    prev_last_msg_ids: dict[str, int] | None = None,
 ) -> dict:
     """Convert raw Telegram message dicts into the Worker's batch_ingest payload."""
     reports: list[dict] = []
     max_msg_id = int(prev_last_msg_id or 0)
+    last_msg_ids: dict[str, int] = {
+        str(k): int(v or 0) for k, v in (prev_last_msg_ids or {}).items()
+    }
 
     for msg in messages:
         msg_id = int(msg.get("id") or 0)
+        group_key = str(msg.get("group_key") or "default").strip() or "default"
         if msg_id > max_msg_id:
             max_msg_id = msg_id
+        if msg_id > last_msg_ids.get(group_key, 0):
+            last_msg_ids[group_key] = msg_id
         ts_ms = int(msg.get("ts_ms") or 0)
         if ts_ms < day_start_ms:
             continue
@@ -126,15 +145,17 @@ def build_ingest_payload(
         if not codes:
             continue
 
-        sender_hash = hash_sender(msg.get("sender_id"), date_key)
+        # Broadcast channel posts have no individual sender; deduplicate by msg_key instead
+        sender_hash = "" if msg.get("is_channel_post") else hash_sender(msg.get("sender_id"), date_key)
         for idx, code in enumerate(codes):
-            # Use a distinct synthetic msg_id offset only if a single message validly reports 2 lanes
             effective_msg_id = msg_id * 10 + idx if len(codes) > 1 and msg_id > 0 else msg_id
+            msg_key = f"{group_key}:{effective_msg_id}" if effective_msg_id > 0 else ""
             reports.append(
                 {
                     "code": code,
                     "ts": ts_ms,
                     "msg_id": effective_msg_id,
+                    "msg_key": msg_key,
                     "sender_hash": sender_hash,
                 }
             )
@@ -143,12 +164,13 @@ def build_ingest_payload(
     return {
         "mode": "batch_ingest",
         "last_tg_msg_id": max_msg_id,
+        "last_tg_msg_ids": last_msg_ids,
         "reports": reports,
     }
 
 
-def fetch_last_msg_id(api_url: str, secret: str) -> int:
-    """Read today's last processed Telegram message ID from the Worker."""
+def fetch_sync_cursors(api_url: str, secret: str) -> tuple[int, dict[str, int]]:
+    """Read today's last processed Telegram message IDs from the Worker."""
     resp = requests.get(
         api_url,
         headers={
@@ -160,7 +182,10 @@ def fetch_last_msg_id(api_url: str, secret: str) -> int:
     resp.raise_for_status()
     data = resp.json()
     sync = data.get("sync") or {}
-    return int(sync.get("last_tg_msg_id") or 0)
+    legacy_id = int(sync.get("last_tg_msg_id") or 0)
+    raw_map = sync.get("last_tg_msg_ids") or {}
+    cursor_map = {str(k): int(v or 0) for k, v in raw_map.items()} if isinstance(raw_map, dict) else {}
+    return legacy_id, cursor_map
 
 
 def post_ingest_batch(api_url: str, secret: str, payload: dict) -> dict:
@@ -198,31 +223,40 @@ async def fetch_today_telegram_messages(
     api_id: int,
     api_hash: str,
     session_string: str,
-    group_ref: str,
+    group_refs: list[str],
     day_start: datetime,
-    min_id: int,
+    cursor_map: dict[str, int],
+    legacy_min_id: int = 0,
 ) -> list[dict]:
-    """Connect read-only via Telethon StringSession and fetch today's new messages."""
+    """Connect read-only via Telethon StringSession and fetch today's new messages across groups/channels."""
     from telethon import TelegramClient
     from telethon.sessions import StringSession
 
     collected: list[dict] = []
     async with TelegramClient(StringSession(session_string), api_id, api_hash) as client:
-        entity = await resolve_group_entity(client, group_ref)
-        async for msg in client.iter_messages(entity, limit=MAX_FETCH_LIMIT, min_id=min_id):
-            if not msg or not msg.date:
-                continue
-            msg_dt = msg.date if msg.date.tzinfo else msg.date.replace(tzinfo=timezone.utc)
-            if msg_dt < day_start:
-                break
-            collected.append(
-                {
-                    "id": msg.id,
-                    "ts_ms": int(msg_dt.timestamp() * 1000),
-                    "text": msg.message or "",
-                    "sender_id": msg.sender_id,
-                }
-            )
+        for idx, group_ref in enumerate(group_refs):
+            entity = await resolve_group_entity(client, group_ref)
+            group_key = str(getattr(entity, "id", group_ref))
+            min_id = int(cursor_map.get(group_key, 0))
+            if min_id == 0 and idx == 0 and legacy_min_id > 0 and not cursor_map:
+                min_id = legacy_min_id
+
+            async for msg in client.iter_messages(entity, limit=MAX_FETCH_LIMIT, min_id=min_id):
+                if not msg or not msg.date:
+                    continue
+                msg_dt = msg.date if msg.date.tzinfo else msg.date.replace(tzinfo=timezone.utc)
+                if msg_dt < day_start:
+                    break
+                collected.append(
+                    {
+                        "id": msg.id,
+                        "group_key": group_key,
+                        "ts_ms": int(msg_dt.timestamp() * 1000),
+                        "text": msg.message or "",
+                        "sender_id": msg.sender_id,
+                        "is_channel_post": bool(getattr(msg, "post", False)),
+                    }
+                )
     return collected
 
 
@@ -230,7 +264,7 @@ def main() -> int:
     api_id_raw = os.environ.get("TG_API_ID", "").strip()
     api_hash = os.environ.get("TG_API_HASH", "").strip()
     session_string = os.environ.get("TG_SESSION_STRING", "").strip()
-    group_ref = os.environ.get("TG_GROUP", "").strip()
+    group_refs = parse_group_refs(os.environ.get("TG_GROUP", ""))
     ingest_secret = os.environ.get("LANE_INGEST_SECRET", "").strip()
 
     missing = [
@@ -239,7 +273,7 @@ def main() -> int:
             ("TG_API_ID", api_id_raw),
             ("TG_API_HASH", api_hash),
             ("TG_SESSION_STRING", session_string),
-            ("TG_GROUP", group_ref),
+            ("TG_GROUP", ",".join(group_refs)),
             ("LANE_INGEST_SECRET", ingest_secret),
         )
         if not val
@@ -251,15 +285,16 @@ def main() -> int:
     date_key, day_start = get_sgt_day_bounds()
     day_start_ms = int(day_start.timestamp() * 1000)
 
-    prev_last_msg_id = fetch_last_msg_id(API_URL, ingest_secret)
+    legacy_last_msg_id, cursor_map = fetch_sync_cursors(API_URL, ingest_secret)
     messages = asyncio.run(
         fetch_today_telegram_messages(
             api_id=int(api_id_raw),
             api_hash=api_hash,
             session_string=session_string,
-            group_ref=group_ref,
+            group_refs=group_refs,
             day_start=day_start,
-            min_id=prev_last_msg_id,
+            cursor_map=cursor_map,
+            legacy_min_id=legacy_last_msg_id,
         )
     )
 
@@ -267,15 +302,16 @@ def main() -> int:
         messages=messages,
         date_key=date_key,
         day_start_ms=day_start_ms,
-        prev_last_msg_id=prev_last_msg_id,
+        prev_last_msg_id=legacy_last_msg_id,
+        prev_last_msg_ids=cursor_map,
     )
     result = post_ingest_batch(API_URL, ingest_secret, payload)
     print(
-        f"[{date_key} SGT] Scanned {len(messages)} msg(s), "
+        f"[{date_key} SGT] Sources={len(group_refs)}, scanned {len(messages)} msg(s), "
         f"parsed {len(payload['reports'])}, "
         f"ingested {result.get('ingested', 0)}, "
         f"skipped {result.get('skipped', 0)}, "
-        f"last_msg_id={payload['last_tg_msg_id']}"
+        f"cursors={payload['last_tg_msg_ids']}"
     )
     return 0
 

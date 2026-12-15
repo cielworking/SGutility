@@ -117,10 +117,15 @@ function summarize(reports, nowMs, dateKey, syncMeta = null, includeInternal = f
     ? {
         last_synced_at: syncMeta.last_synced_at,
         interval_mins: SYNC_INTERVAL_MINS,
-        ...(includeInternal ? { last_tg_msg_id: Number(syncMeta.last_tg_msg_id || 0) } : {}),
+        ...(includeInternal
+          ? {
+              last_tg_msg_id: Number(syncMeta.last_tg_msg_id || 0),
+              last_tg_msg_ids: syncMeta.last_tg_msg_ids || {},
+            }
+          : {}),
       }
     : includeInternal
-      ? { last_synced_at: null, interval_mins: SYNC_INTERVAL_MINS, last_tg_msg_id: 0 }
+      ? { last_synced_at: null, interval_mins: SYNC_INTERVAL_MINS, last_tg_msg_id: 0, last_tg_msg_ids: {} }
       : null;
 
   return {
@@ -185,9 +190,14 @@ export default {
           env.LANE_REPORTS.get(syncKey, "json"),
         ]);
         const list = Array.isArray(raw) ? raw : [];
-        const seenMsgIds = new Set(
-          list.map((item) => item && item.msg_id).filter((id) => Number.isFinite(Number(id)))
-        );
+        const seenMsgKeys = new Set();
+        for (const item of list) {
+          if (!item) continue;
+          if (item.msg_key) seenMsgKeys.add(String(item.msg_key));
+          else if (Number.isFinite(Number(item.msg_id)) && Number(item.msg_id) > 0) {
+            seenMsgKeys.add(`legacy:${Number(item.msg_id)}`);
+          }
+        }
 
         const incoming = Array.isArray(body.reports) ? body.reports : [];
         const sortedIncoming = [...incoming].sort((a, b) => Number(a?.ts || 0) - Number(b?.ts || 0));
@@ -205,7 +215,8 @@ export default {
           }
 
           const msgId = Number(entry?.msg_id || 0);
-          if (msgId > 0 && seenMsgIds.has(msgId)) {
+          const msgKey = String(entry?.msg_key || "").trim() || (msgId > 0 ? `legacy:${msgId}` : "");
+          if (msgKey && (seenMsgKeys.has(msgKey) || (msgId > 0 && seenMsgKeys.has(`legacy:${msgId}`)))) {
             skipped++;
             continue;
           }
@@ -234,10 +245,11 @@ export default {
           }
 
           const record = { code, ts, src: "tg" };
-          if (msgId > 0) {
-            record.msg_id = msgId;
-            seenMsgIds.add(msgId);
+          if (msgKey) {
+            record.msg_key = msgKey;
+            seenMsgKeys.add(msgKey);
           }
+          if (msgId > 0) record.msg_id = msgId;
           if (senderHash) record.sender_hash = senderHash;
           list.push(record);
           ingested++;
@@ -248,9 +260,17 @@ export default {
 
         const prevLastMsgId = Number(prevSync?.last_tg_msg_id || 0);
         const nextLastMsgId = Math.max(prevLastMsgId, Number(body.last_tg_msg_id || 0));
+        const prevMap = (prevSync && typeof prevSync.last_tg_msg_ids === "object" && prevSync.last_tg_msg_ids) || {};
+        const incomingMap = (body && typeof body.last_tg_msg_ids === "object" && body.last_tg_msg_ids) || {};
+        const nextMap = { ...prevMap };
+        for (const [k, v] of Object.entries(incomingMap)) {
+          const num = Number(v || 0);
+          if (num > Number(nextMap[k] || 0)) nextMap[k] = num;
+        }
         const nextSyncMeta = {
           last_synced_at: nowMs,
           last_tg_msg_id: nextLastMsgId,
+          last_tg_msg_ids: nextMap,
           last_ingested_count: ingested,
         };
 

@@ -94,6 +94,29 @@ class TelegramLaneParserTests(unittest.TestCase):
         self.assertNotEqual(payload["reports"][0]["sender_hash"], "444")
         self.assertEqual(len(payload["reports"][0]["sender_hash"]), 12)
 
+    def test_multi_group_parsing_and_channel_post_keys(self):
+        self.assertEqual(
+            sync_mod.parse_group_refs("-1001268426597, @sgcheckpoint , -1001268426597"),
+            ["-1001268426597", "@sgcheckpoint"],
+        )
+        date_key, day_start = sync_mod.get_sgt_day_bounds(
+            datetime(2026, 12, 15, 13, 55, tzinfo=timezone.utc)
+        )
+        day_start_ms = int(day_start.timestamp() * 1000)
+        payload = sync_mod.build_ingest_payload(
+            messages=[
+                {"id": 500, "group_key": "grpA", "ts_ms": day_start_ms + 1000, "text": "TRNFC", "sender_id": 1},
+                {"id": 500, "group_key": "chanB", "ts_ms": day_start_ms + 2000, "text": "TRNFC", "sender_id": None, "is_channel_post": True},
+            ],
+            date_key=date_key,
+            day_start_ms=day_start_ms,
+        )
+        self.assertEqual(len(payload["reports"]), 2)
+        self.assertEqual(payload["reports"][0]["msg_key"], "grpA:500")
+        self.assertEqual(payload["reports"][1]["msg_key"], "chanB:500")
+        self.assertEqual(payload["reports"][1]["sender_hash"], "")
+        self.assertEqual(payload["last_tg_msg_ids"], {"grpA": 500, "chanB": 500})
+
 
 if __name__ == "__main__":
     unittest.main()
