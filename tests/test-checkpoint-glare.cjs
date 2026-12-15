@@ -50,6 +50,16 @@ assert.match(context.panel.innerHTML, /19:56:30.*19:57:30/);
 assert.doesNotMatch(context.panel.innerHTML, /12:01:13/);
 assert.match(context.advisor.innerHTML, /Towards SG: Smooth/);
 
+const alternate = tuas.cameras[1];
+Object.assign(alternate, { timestamp: CAM_TS, count_quality: "available", towards_jb: 33 });
+vm.runInContext("renderCheckpointAi()", context);
+assert.match(context.panel.innerHTML, /Cam 4703 only: 33 detected towards JB/);
+assert.doesNotMatch(context.advisor.innerHTML, /is-recommended|approach now/);
+alternate.timestamp = "2026-12-13T19:57:30+08:00";
+vm.runInContext("renderCheckpointAi()", context);
+assert.doesNotMatch(context.panel.innerHTML, /Cam 4703 only/);
+alternate.timestamp = CAM_TS;
+
 delete tuas.towards_jb_count_reason;
 tuas.towards_jb = 4;
 tuas.total_vehicles = 11;

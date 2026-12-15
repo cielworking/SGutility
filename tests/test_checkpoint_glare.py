@@ -67,6 +67,24 @@ class CheckpointGlareTests(unittest.TestCase):
         self.assertIsNone(history["by_day_hour"][0]["tuas_avg_load"])
         self.assertEqual(history["by_day_hour"][0]["woodlands_avg_load"], 4)
 
+    def test_tuas_camera_only_glare_estimate(self):
+        mod = load("render-static-pages.py")
+        tuas = group("4713")
+        tuas["towards_jb_count_reason"] = "glare"
+        tuas["towards_jb"] = None
+        alternate = {"camera_id": "4703", "count_quality": "available", "towards_jb": 33,
+                     "timestamp": CAM_TS}
+        tuas["cameras"].append(alternate)
+        traffic = {"last_updated": GENERATED, "woodlands": group("2701"), "tuas": tuas}
+        self.assertIn("Cam 4703 only: 33 detected towards JB", mod.render_checkpoint_ai(traffic, "tuas"))
+        self.assertNotIn("is-recommended", mod.render_travel_advisor(traffic))
+        self.assertIsNone(tuas["towards_jb"])
+        alternate["timestamp"] = "2026-12-13T19:57:30+08:00"
+        self.assertEqual(mod.outbound_count_notice(tuas, "tuas"), "Count unavailable due to glare")
+        alternate["timestamp"] = CAM_TS
+        alternate["count_quality"] = "glare"
+        self.assertEqual(mod.outbound_count_notice(tuas, "tuas"), "Count unavailable due to glare")
+
     def test_static_renderers_preserve_clear_counts_and_hide_glare(self):
         mod = load("render-static-pages.py")
         wood = group("2701")

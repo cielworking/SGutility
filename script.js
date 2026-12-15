@@ -1577,10 +1577,24 @@ function currentHolidayBriefingHtml() {
 }
 
 function outboundCountNotice(loc, key) {
-  if (loc?.towards_jb_count_reason === "glare") return "Count unavailable due to glare";
-  if (key !== "tuas") return "";
-  const cam = (loc?.cameras || []).find(c => String(c.camera_id) === "4713");
-  if (cam?.count_quality === "glare") return "Count unavailable due to glare";
+  const glareNotice = "Count unavailable due to glare";
+  if (key !== "tuas") return loc?.towards_jb_count_reason === "glare" ? glareNotice : "";
+  const cameras = loc?.cameras || [];
+  const cam = cameras.find(c => String(c.camera_id) === "4713");
+  if (loc?.towards_jb_count_reason === "glare" || cam?.count_quality === "glare") {
+    // Partial evidence only: never substitute this for the route total or rank with it.
+    const alternate = cameras.find(c => String(c.camera_id) === "4703");
+    const captured = Date.parse(alternate?.timestamp || "");
+    const blocked = Date.parse(cam?.timestamp || "");
+    const count = alternate?.towards_jb;
+    const timezone = /(?:Z|[+-]\d{2}:\d{2})$/i;
+    if (alternate?.count_quality === "available" && timezone.test(alternate.timestamp || "") &&
+        timezone.test(cam?.timestamp || "") && Number.isFinite(captured) && captured === blocked &&
+        Number.isInteger(count) && count > 0) {
+      return `${glareNotice} on Cam 4713. Cam 4703 only: ${count} detected towards JB`;
+    }
+    return glareNotice;
+  }
   if (cam?.count_quality === "available") return "";
   // Older YOLOX results and the live DETR fallback have no glare check.
   const ms = Date.parse(cam?.timestamp || "");

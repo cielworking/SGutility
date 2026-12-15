@@ -108,13 +108,26 @@ def replace_static_block(filename, key, rendered):
 
 
 def outbound_count_notice(loc, key):
-    if loc.get("towards_jb_count_reason") == "glare":
-        return "Count unavailable due to glare"
+    glare_notice = "Count unavailable due to glare"
     if key != "tuas":
-        return ""
-    cam = next((c for c in loc.get("cameras", []) if str(c.get("camera_id")) == "4713"), {})
-    if cam.get("count_quality") == "glare":
-        return "Count unavailable due to glare"
+        return glare_notice if loc.get("towards_jb_count_reason") == "glare" else ""
+    cameras = loc.get("cameras", [])
+    cam = next((c for c in cameras if str(c.get("camera_id")) == "4713"), {})
+    if loc.get("towards_jb_count_reason") == "glare" or cam.get("count_quality") == "glare":
+        # Do not present 4703 as a substitute for the full route count.
+        alternate = next((c for c in cameras if str(c.get("camera_id")) == "4703"), {})
+        count = alternate.get("towards_jb")
+        if alternate.get("count_quality") == "available" and type(count) is int and count > 0:
+            try:
+                captured, blocked = (
+                    datetime.fromisoformat(str(c.get("timestamp")).replace("Z", "+00:00"))
+                    for c in (alternate, cam)
+                )
+                if captured.tzinfo and blocked.tzinfo and captured == blocked:
+                    return f"{glare_notice} on Cam 4713. Cam 4703 only: {count} detected towards JB"
+            except ValueError:
+                pass
+        return glare_notice
     if cam.get("count_quality") == "available":
         return ""
     try:
