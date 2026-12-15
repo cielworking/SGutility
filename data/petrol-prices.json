@@ -1,7 +1,7 @@
 {
   "source_name": "PetrolPrice.sg",
   "source_url": "https://petrolprice.sg/",
-  "last_updated": "2026-12-14T05:03:46.352247+00:00",
+  "last_updated": "2026-12-15T13:04:31.758990+00:00",
   "note": "Listed pump prices in SGD per litre. Discounts and card promotions are not included.",
   "brands": [
     {
@@ -44,7 +44,7 @@
       "ron95": "$3.56",
       "ron98": "$4.08",
       "premium": "$4.30",
-      "diesel": "$4.04",
+      "diesel": "$3.99",
       "changes": {
         "ron95": {
           "previous": 3.56,
@@ -63,8 +63,8 @@
         },
         "diesel": {
           "previous": 4.04,
-          "change": 0.0,
-          "percent": 0.0
+          "change": -0.05,
+          "percent": -1.24
         }
       }
     },
