@@ -1,4 +1,16 @@
-# SG Utility Dashboard
+# SG Alerts (`sgalerts.com`)
+
+A fast, zero-login Singapore daily utility dashboard powered by live public feeds (LTA DataMall, HDB, URA, NEA/MSS, SPF, MET Malaysia, DOE APIMS, and Singapore Pools), running as a PWA on GitHub Pages behind Cloudflare Workers.
+
+**Live site:** <https://sgalerts.com/>
+
+## Key Features
+
+- **Woodlands & Tuas Checkpoint Cameras (`/travel.html`):** Live LTA camera feeds, YOLOX-M vehicle/bike queue estimates, hybrid Tuas 4703 contraflow detection, and anonymous live lane fuel-check reports (`FC` / `NFC`).
+- **Singapore Parking Finder (`/parking.html`):** 3,498+ HDB, URA, and LTA carparks with instant local + OneMap Elastic Search autocomplete and live available lots.
+- **Weather, Radar & Air Quality (`/weather/`):** NEA 13-frame rainfall radar over Leaflet, 2-hour & 24-hour Singapore forecasts, Malaysia (Johor Bahru / APIMS) forecasts & haze readings, and PSI / 1-hour PM2.5 charts.
+- **Petrol Prices & COE (`/singapore-petrol-prices.html`, `/latest-coe-prices.html`):** Pump price comparisons (92, 95, 98, Diesel) and latest COE category premiums.
+- **HDB BTO, Fixed Deposits, Speed Cameras & 4D/TOTO:** Dedicated static + live-updated utility hubs with mobile bottom-tab navigation and Light/Dark **Hallmark Dusk** theme.
 
 ## Theme
 
@@ -91,142 +103,22 @@ python -m http.server 8765
 SEO verification after publishing: submit `https://sgalerts.com/sitemap.xml` in
 Google Search Console and inspect the four URLs. Indexing is Google's decision.
 
-A modern Singapore utility dashboard built using HTML, CSS, and JavaScript.
-
-This project combines useful Singapore daily information into a single clean dashboard interface.
-
 ---
 
-# 📌 Features
+## Built With
 
-- 🎲 Singapore Pools 4D & TOTO results
-- 🚗 Latest COE prices
-- ⛽ Petrol price comparison
-- 🏠 Upcoming BTO projects
-- 🇸🇬 Upcoming holiday or Vouchers
-- 🎰 Lucky Pick generator
-- 📱 Fully responsive design
+- Vanilla HTML5, CSS3, and ES modules (`style.css`, `theme.js`, `script.js`, `parking.js`)
+- Python data pipelines & static renderers (`scripts/update-weather.py`, `scripts/analyze-checkpoints.py`, `scripts/render-weather-pages.py`, `scripts/render-static-pages.py`)
+- Cloudflare Workers (`workers/sgalerts-ai.js`, `workers/sgalerts-feedback.js`, `workers/sgalerts-lane-reports.js`, `workers/sgalerts-reactions.js`)
+- GitHub Pages + GitHub Actions scheduled feeds
 
----
-
-# 📱 Responsive Design
-
-The website supports:
-
-- Desktop layout
-- Tablet layout
-- Mobile layout
-- Small mobile optimization
-
-Responsive breakpoints:
-
-```css
-@media screen and (max-width: 1024px)
-@media screen and (max-width: 768px)
-@media screen and (max-width: 420px)
-```
-
----
-
-# 🛠 Built With
-
-- HTML5
-- CSS3
-- JavaScript
-- GitHub Pages
-
----
-
-# 📂 Project Structure
-
-```bash
-SGutility/
-│
-├── .github/
-├── assets/
-├── data/
-├── scripts/
-├── index.html
-├── style.css
-├── script.js
-└── README.md
-```
-
----
-
-# 🚀 Running Locally
-
-Clone repository:
-
-```bash
-git clone https://github.com/cielworking/SGutility.git
-```
-
-Open project folder:
-
-```bash
-cd SGutility
-```
-
-Run locally by opening:
-
-```bash
-index.html
-```
-
-You may also use VSCode Live Server.
-
----
-
-# ☁️ Deployment
-
-This project is deployed using GitHub Pages.
-
-Future deployment plans may include:
-- Custom Cloudflare domain
-- Performance optimizations
-- Additional dashboard utilities
-
----
-
-# 🔄 Git Workflow
-
-Basic workflow:
+## Verification
 
 ```powershell
-git add .
-git commit -m "update"
-git push
+python -m unittest discover -s tests -q
+node tests/test-air-quality.cjs
 ```
 
-If push is rejected:
+## Author
 
-```powershell
-git pull --rebase
-git push
-```
-
----
-
-# 🎯 Planned Improvements
-
-- Live API integration
-- MRT service alerts
-- Weather information
-- UI/UX improvements
-- Accessibility enhancements
-
----
-
-# 📄 License
-
-This project is for educational and personal portfolio purposes.
-
----
-
-# 👨‍💻 Author
-
-Created by Ciel
-
-GitHub:
-https://github.com/cielworking
+Built and maintained by **Ciel** ([github.com/cielworking](https://github.com/cielworking) · [cielwork.com](https://cielwork.com))
