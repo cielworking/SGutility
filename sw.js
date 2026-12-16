@@ -1,5 +1,5 @@
 const STATIC_CACHE = "sga-static-v3";
-const RUNTIME_CACHE = "sga-runtime-v2";
+const RUNTIME_CACHE = "sga-runtime-v3";
 const PRECACHE_URLS = [
   "/offline.html",
   "/assets/logo-96.webp",
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (event) => {
   // Always prefer fresh network HTML for page navigations, falling back to /offline.html
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-cache" })
         .then((response) => {
           if (response && response.ok && response.type === "basic") {
             const copy = response.clone();
@@ -55,7 +55,7 @@ self.addEventListener("fetch", (event) => {
   // Network-first for live feeds under /data/ so traffic, TOTO, petrol & COE stay current
   if (url.pathname.startsWith("/data/")) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-cache" })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
