@@ -258,7 +258,29 @@
         const num = parseFloat(val.replace(/[^0-9.]/g, ''));
         return Number.isFinite(num) ? num : null;
       }
-      function fmtMoney(val, digits) { return '$' + val.toFixed(digits === undefined ? 2 : digits); }
+      function fmtMoney(val, digits) {
+        if (typeof val !== 'number' || !Number.isFinite(val)) return '—';
+        return '$' + val.toFixed(digits === undefined ? 2 : digits);
+      }
+
+      function formatUpdatedSGT(raw) {
+        if (!raw) return 'today';
+        const dt = new Date(raw);
+        if (Number.isNaN(dt.getTime())) return String(raw);
+        try {
+          return new Intl.DateTimeFormat('en-SG', {
+            timeZone: 'Asia/Singapore',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+          }).format(dt) + ' SGT';
+        } catch (e) {
+          return String(raw);
+        }
+      }
 
       function buildRows() {
         if (!pricesData || !Array.isArray(pricesData.brands)) return;
@@ -278,7 +300,7 @@
           if (brandFilter !== 'all' && key !== brandFilter) return;
           const station = brandMap.get(key);
           const pumpPrice = station ? parsePrice(station[grade]) : null;
-          const directNet = d.effective_prices && parsePrice(d.effective_prices[grade]);
+          const directNet = d.effective_prices ? parsePrice(d.effective_prices[grade]) : null;
           if (pumpPrice === null && directNet === null) return;
 
           let netPrice = null;
@@ -370,16 +392,22 @@
           if (!pricesRes.ok) throw new Error('Failed to load petrol prices');
           pricesData = await pricesRes.json();
           discountsData = discountsRes.ok ? await discountsRes.json() : { discounts: [] };
+        } catch (err) {
+          updatedEl.textContent = 'Unable to load live /data/petrol-prices.json.';
+          return;
+        }
+
+        try {
           if (Array.isArray(pricesData.brands)) {
             pricesData.brands.forEach((b) => {
               if (!b || !b.brand) return;
               const opt = document.createElement('option'); opt.value = b.brand.trim().toLowerCase(); opt.textContent = b.brand; brandEl.appendChild(opt);
             });
           }
-          updatedEl.textContent = 'Live SG Alerts data updated: ' + (pricesData.last_updated || 'today') + '.';
+          updatedEl.textContent = 'Live SG Alerts data updated: ' + formatUpdatedSGT(pricesData.last_updated) + '.';
           buildRows();
         } catch (err) {
-          updatedEl.textContent = 'Unable to load live /data/petrol-prices.json.';
+          updatedEl.textContent = 'Unable to calculate petrol discounts right now.';
         }
       }
 
