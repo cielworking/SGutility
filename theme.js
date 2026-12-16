@@ -363,6 +363,123 @@
       if (existing) existing.remove();
     }
 
+    function hideInstallButtons() {
+      hideBanner();
+      var modal = document.getElementById("sga-pwa-modal");
+      if (modal) modal.remove();
+      var sheetBtn = document.getElementById("sga-pwa-sheet-btn");
+      if (sheetBtn) sheetBtn.remove();
+    }
+
+    var ua = window.navigator.userAgent || "";
+    var isIosDevice = /iPhone|iPad|iPod/i.test(ua) || (ua.indexOf("Macintosh") !== -1 && navigator.maxTouchPoints > 1);
+    var isIosChrome = isIosDevice && /CriOS/i.test(ua);
+    var isInAppBrowser = /FBAN|FBAV|Instagram|Line\/|Telegram|WhatsApp|MicroMessenger/i.test(ua);
+
+    function triggerNativeInstall() {
+      if (!deferredInstallPrompt) return false;
+      var promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      promptEvent.prompt();
+      if (promptEvent.userChoice && typeof promptEvent.userChoice.then === "function") {
+        promptEvent.userChoice.then(function (choice) {
+          if (choice && choice.outcome === "accepted") {
+            setDismissed(365);
+            hideInstallButtons();
+          } else {
+            setDismissed(14);
+            hideBanner();
+          }
+        }).catch(function () {
+          hideBanner();
+        });
+      } else {
+        hideBanner();
+      }
+      return true;
+    }
+
+    function openInstallGuide() {
+      if (!document.body) return;
+      var existing = document.getElementById("sga-pwa-modal");
+      if (existing) existing.remove();
+
+      var shareIcon = '<span class="sga-pwa-key" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span>';
+      var plusIcon = '<span class="sga-pwa-key" aria-hidden="true">+</span>';
+      var title = "Add SG Alerts to Home Screen";
+      var stepsHtml = "";
+
+      if (isInAppBrowser) {
+        var targetBrowser = isIosDevice ? "Safari" : "Chrome";
+        stepsHtml =
+          '<li><span>1</span><p>Tap <strong>&bull;&bull;&bull;</strong> or <strong>&#8942;</strong> in the corner and choose <strong>Open in ' + targetBrowser + '</strong>.</p></li>' +
+          '<li><span>2</span><p>Once in ' + targetBrowser + ', tap <strong>Install</strong>' + (isIosDevice ? ' or ' + shareIcon + ' <strong>Share &rarr; Add to Home Screen</strong>' : '') + '.</p></li>';
+      } else if (isIosChrome) {
+        stepsHtml =
+          '<li><span>1</span><p>Tap the <strong>Share</strong> icon ' + shareIcon + ' at the <strong>top-right</strong> of Chrome.</p></li>' +
+          '<li><span>2</span><p>Scroll down, tap ' + plusIcon + ' <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</p></li>';
+      } else if (isIosDevice) {
+        stepsHtml =
+          '<li><span>1</span><p>Tap the <strong>Share</strong> icon ' + shareIcon + ' at the <strong>bottom bar</strong> of Safari.</p></li>' +
+          '<li><span>2</span><p>Scroll down, tap ' + plusIcon + ' <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</p></li>';
+      } else {
+        stepsHtml =
+          '<li><span>1</span><p>Tap your browser menu <strong>&#8942;</strong> (top-right).</p></li>' +
+          '<li><span>2</span><p>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p></li>';
+      }
+
+      var modal = document.createElement("div");
+      modal.id = "sga-pwa-modal";
+      modal.className = "sga-pwa-modal";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.setAttribute("aria-label", title);
+      modal.innerHTML =
+        '<div class="sga-pwa-modal-card">' +
+          '<div class="sga-pwa-modal-head">' +
+            '<div class="sga-pwa-main">' +
+              '<img class="sga-pwa-icon" src="/assets/logo-96.webp" alt="" width="36" height="36">' +
+              '<div><strong>' + title + '</strong><span>1-tap access to checkpoints, parking &amp; rain radar.</span></div>' +
+            '</div>' +
+            '<button type="button" class="sga-pwa-close" data-pwa-modal-close="1" aria-label="Close">&times;</button>' +
+          '</div>' +
+          '<ol class="sga-pwa-steps">' + stepsHtml + '</ol>' +
+          '<button type="button" class="sga-pwa-install sga-pwa-modal-done" data-pwa-modal-close="1">Got it</button>' +
+        '</div>';
+
+      function closeModal() {
+        modal.remove();
+        document.removeEventListener("keydown", onKey);
+      }
+      function onKey(e) {
+        if (e.key === "Escape") closeModal();
+      }
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal || e.target.closest("[data-pwa-modal-close]")) closeModal();
+      });
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(modal);
+    }
+
+    function injectMoreSheetButton() {
+      var sheetLinks = document.querySelector("#tabbar-more-sheet .tabbar-sheet-links");
+      if (!sheetLinks || document.getElementById("sga-pwa-sheet-btn")) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "sga-pwa-sheet-btn";
+      btn.className = "sga-pwa-sheet-btn";
+      btn.textContent = "Add to Home Screen";
+      btn.addEventListener("click", function () {
+        var moreDetails = document.querySelector(".mobile-tabbar details.tabbar-more");
+        if (moreDetails) moreDetails.removeAttribute("open");
+        if (!triggerNativeInstall()) openInstallGuide();
+      });
+      sheetLinks.appendChild(btn);
+    }
+    injectMoreSheetButton();
+
+    window.addEventListener("appinstalled", hideInstallButtons);
+
     function showBanner(kind) {
       if (isDismissed() || !document.body || document.getElementById("sga-pwa-banner")) return;
 
@@ -372,19 +489,22 @@
       banner.setAttribute("role", "region");
       banner.setAttribute("aria-label", "Install SG Alerts app");
 
-      var subtitle = kind === "ios"
-        ? "Tap Share (\u2191) then \u201cAdd to Home Screen\u201d for quick 1-tap access."
-        : "Add SG Alerts to your home screen for 1-tap checkpoints, rain radar & parking.";
+      var isGuideOnly = kind === "ios" || kind === "inapp";
+      var subtitle = kind === "inapp"
+        ? "Open in " + (isIosDevice ? "Safari" : "Chrome") + " to add SG Alerts to your home screen."
+        : kind === "ios"
+          ? "Add SG Alerts to your iPhone home screen for 1-tap access."
+          : "Add SG Alerts to your home screen for 1-tap checkpoints, rain radar & parking.";
 
-      var actionHtml = kind === "ios"
-        ? ""
+      var actionHtml = isGuideOnly
+        ? '<button type="button" class="sga-pwa-install" data-pwa-guide="1">How to add</button>'
         : '<button type="button" class="sga-pwa-install" data-pwa-install="1">Install</button>';
 
       banner.innerHTML =
         '<div class="sga-pwa-main">' +
           '<img class="sga-pwa-icon" src="/assets/logo-96.webp" alt="" width="40" height="40">' +
           '<div class="sga-pwa-copy">' +
-            '<strong>Install SG Alerts App</strong>' +
+            '<strong>Add SG Alerts to Home</strong>' +
             '<span>' + subtitle + '</span>' +
           '</div>' +
         '</div>' +
@@ -396,27 +516,18 @@
       var installBtn = banner.querySelector("[data-pwa-install]");
       if (installBtn) {
         installBtn.addEventListener("click", function () {
-          if (!deferredInstallPrompt) {
+          if (!triggerNativeInstall()) {
             hideBanner();
-            return;
+            openInstallGuide();
           }
-          var promptEvent = deferredInstallPrompt;
-          deferredInstallPrompt = null;
-          promptEvent.prompt();
-          if (promptEvent.userChoice && typeof promptEvent.userChoice.then === "function") {
-            promptEvent.userChoice.then(function (choice) {
-              if (choice && choice.outcome === "accepted") {
-                setDismissed(365);
-              } else {
-                setDismissed(14);
-              }
-              hideBanner();
-            }).catch(function () {
-              hideBanner();
-            });
-          } else {
-            hideBanner();
-          }
+        });
+      }
+
+      var guideBtn = banner.querySelector("[data-pwa-guide]");
+      if (guideBtn) {
+        guideBtn.addEventListener("click", function () {
+          hideBanner();
+          openInstallGuide();
         });
       }
 
@@ -437,11 +548,9 @@
       return;
     }
 
-    var ua = window.navigator.userAgent || "";
-    var isIosDevice = /iPhone|iPad|iPod/i.test(ua) || (ua.indexOf("Macintosh") !== -1 && navigator.maxTouchPoints > 1);
-    if (isIosDevice && !isDismissed()) {
+    if ((isIosDevice || isInAppBrowser) && !isDismissed()) {
       window.setTimeout(function () {
-        if (!deferredInstallPrompt) showBanner("ios");
+        if (!deferredInstallPrompt) showBanner(isInAppBrowser ? "inapp" : "ios");
       }, 1500);
     }
   }

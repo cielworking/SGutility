@@ -8754,3 +8754,121 @@ main .conv-input-row select { flex-shrink: 0; }
   main .document-card { padding: 16px; }
   main .share-bar :is(button,a) { white-space: nowrap; }
 }
+
+/* PWA Add-to-Home-Screen Guide Modal & Mobile More Sheet Trigger */
+.sga-pwa-sheet-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--wf-cobalt) 35%, var(--wf-rule));
+  background: color-mix(in oklab, var(--wf-cobalt) 12%, transparent);
+  color: var(--wf-cobalt);
+  font: 600 0.86rem/1.2 var(--font);
+  cursor: pointer;
+  text-align: center;
+}
+:root[data-theme="dark"] .sga-pwa-sheet-btn {
+  background: color-mix(in oklab, var(--wf-cobalt) 18%, var(--wf-paper-2));
+  color: var(--wf-ink);
+}
+.sga-pwa-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 14, 24, 0.56);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+@media (min-width: 600px) {
+  .sga-pwa-modal { align-items: center; }
+}
+.sga-pwa-modal-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--wf-rule);
+  background: var(--wf-paper-3);
+  color: var(--wf-ink);
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+:root[data-theme="dark"] .sga-pwa-modal-card {
+  background: var(--wf-paper-2);
+  border-color: oklch(100% 0 0 / 0.12);
+}
+.sga-pwa-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sga-pwa-modal-head strong {
+  display: block;
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+.sga-pwa-modal-head span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.sga-pwa-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sga-pwa-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--wf-ink) 4%, transparent);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.sga-pwa-steps li > span {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--wf-cobalt);
+  color: var(--wf-accent-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.sga-pwa-steps li p { margin: 0; }
+.sga-pwa-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--wf-rule);
+  background: var(--wf-paper-3);
+  color: var(--wf-cobalt);
+  font-weight: 700;
+  vertical-align: middle;
+}
+.sga-pwa-modal-done {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 0.9rem;
+}
