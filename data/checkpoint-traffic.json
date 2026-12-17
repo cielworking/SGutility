@@ -1,7 +1,7 @@
 {
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
   "source_name": "LTA / data.gov.sg",
-  "last_updated": "2026-12-17T21:31:18.035070+00:00",
+  "last_updated": "2026-12-17T21:46:21.570497+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "status": "Smooth",
@@ -25,32 +25,16 @@
     "towards_jb_status": "Smooth",
     "towards_sg_status": "Smooth",
     "towards_jb_count_reason": null,
-    "total_vehicles": 8,
-    "weighted_load": 8.0,
-    "towards_jb": 3,
-    "towards_sg": 5,
+    "total_vehicles": 0,
+    "weighted_load": 0.0,
+    "towards_jb": 0,
+    "towards_sg": 0,
     "counts": {
-      "car": 8,
+      "car": 0,
       "motorcycle": 0,
       "bus": 0,
       "truck": 0
     },
-    "cameras": [
-      {
-        "camera_id": "4712",
-        "label": "AYE / Tuas Checkpoint",
-        "timestamp": "2026-12-18T05:31:02+08:00",
-        "count_quality": "available",
-        "total_vehicles": 8,
-        "towards_jb": 3,
-        "towards_sg": 5,
-        "counts": {
-          "car": 8,
-          "motorcycle": 0,
-          "bus": 0,
-          "truck": 0
-        }
-      }
-    ]
+    "cameras": []
   }
 }
