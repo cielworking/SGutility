@@ -1,8 +1,24 @@
 {
   "source_name": "LTA / data.gov.sg",
   "source_url": "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras/woodlands.html",
-  "last_updated": "2026-12-17T20:01:47.104834+00:00",
-  "woodlands": [],
-  "tuas": [],
+  "last_updated": "2026-12-17T20:16:12.634889+00:00",
+  "woodlands": [
+    {
+      "camera_id": "2704",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/d51117a3-1bf4-42cf-8d31-fe66128fe02c.jpg",
+      "timestamp": "2026-12-18T04:11:39+08:00",
+      "latitude": 1.429588536,
+      "longitude": 103.769311
+    }
+  ],
+  "tuas": [
+    {
+      "camera_id": "4713",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/0d348422-edb7-4403-aa21-df6ec1c34f36.jpg",
+      "timestamp": "2026-12-18T04:11:39+08:00",
+      "latitude": 1.347645829,
+      "longitude": 103.6366955
+    }
+  ],
   "note": "Images are from official LTA traffic cameras. Jam level is visually estimated by users."
 }
