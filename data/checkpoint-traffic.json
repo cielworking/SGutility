@@ -1,40 +1,72 @@
 {
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
   "source_name": "LTA / data.gov.sg",
-  "last_updated": "2026-12-17T18:01:39.094475+00:00",
+  "last_updated": "2026-12-17T18:16:11.327303+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "status": "Smooth",
     "towards_jb_status": "Smooth",
     "towards_sg_status": "Smooth",
     "towards_jb_count_reason": null,
-    "total_vehicles": 0,
-    "weighted_load": 0.0,
-    "towards_jb": 0,
-    "towards_sg": 0,
+    "total_vehicles": 13,
+    "weighted_load": 14.0,
+    "towards_jb": 8,
+    "towards_sg": 5,
     "counts": {
-      "car": 0,
-      "motorcycle": 0,
+      "car": 9,
+      "motorcycle": 2,
       "bus": 0,
-      "truck": 0
+      "truck": 2
     },
-    "cameras": []
+    "cameras": [
+      {
+        "camera_id": "2702",
+        "label": "Woodlands Checkpoint / BKE",
+        "timestamp": "2026-12-18T02:15:55+08:00",
+        "count_quality": "available",
+        "total_vehicles": 13,
+        "towards_jb": 8,
+        "towards_sg": 5,
+        "counts": {
+          "car": 9,
+          "motorcycle": 2,
+          "bus": 0,
+          "truck": 2
+        }
+      }
+    ]
   },
   "tuas": {
     "status": "Smooth",
     "towards_jb_status": "Smooth",
     "towards_sg_status": "Smooth",
     "towards_jb_count_reason": null,
-    "total_vehicles": 0,
-    "weighted_load": 0.0,
-    "towards_jb": 0,
+    "total_vehicles": 6,
+    "weighted_load": 6.5,
+    "towards_jb": 6,
     "towards_sg": 0,
     "counts": {
-      "car": 0,
-      "motorcycle": 0,
-      "bus": 0,
+      "car": 1,
+      "motorcycle": 3,
+      "bus": 2,
       "truck": 0
     },
-    "cameras": []
+    "cameras": [
+      {
+        "camera_id": "4703",
+        "label": "Tuas Second Link",
+        "timestamp": "2026-12-18T02:15:55+08:00",
+        "count_quality": "available",
+        "total_vehicles": 6,
+        "towards_jb": 6,
+        "towards_sg": 0,
+        "counts": {
+          "car": 1,
+          "motorcycle": 3,
+          "bus": 2,
+          "truck": 0
+        }
+      }
+    ]
   }
 }
