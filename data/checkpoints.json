@@ -1,8 +1,45 @@
 {
   "source_name": "LTA / data.gov.sg",
   "source_url": "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras/woodlands.html",
-  "last_updated": "2026-12-18T00:16:17.834290+00:00",
-  "woodlands": [],
-  "tuas": [],
+  "last_updated": "2026-12-18T00:31:35.554121+00:00",
+  "woodlands": [
+    {
+      "camera_id": "2701",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/820ea572-ef56-4869-baeb-77140a8f228f.jpg",
+      "timestamp": "2026-12-18T08:31:09+08:00",
+      "latitude": 1.447023728,
+      "longitude": 103.7716543
+    },
+    {
+      "camera_id": "2702",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/0d7738d9-0957-4602-bd92-b64343794663.jpg",
+      "timestamp": "2026-12-18T08:31:09+08:00",
+      "latitude": 1.445554109,
+      "longitude": 103.7683397
+    },
+    {
+      "camera_id": "2704",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/4f10faad-2f70-48ec-b39e-62d9981c8b96.jpg",
+      "timestamp": "2026-12-18T08:31:09+08:00",
+      "latitude": 1.429588536,
+      "longitude": 103.769311
+    }
+  ],
+  "tuas": [
+    {
+      "camera_id": "4703",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/6d2026d6-f59d-4318-808d-05cebd8bb066.jpg",
+      "timestamp": "2026-12-18T08:31:09+08:00",
+      "latitude": 1.348697862,
+      "longitude": 103.6350413
+    },
+    {
+      "camera_id": "4713",
+      "image": "https://images.data.gov.sg/api/traffic-images/2026/12/4230b965-063a-477b-8265-054457f70414.jpg",
+      "timestamp": "2026-12-18T08:31:09+08:00",
+      "latitude": 1.347645829,
+      "longitude": 103.6366955
+    }
+  ],
   "note": "Images are from official LTA traffic cameras. Jam level is visually estimated by users."
 }
