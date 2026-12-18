@@ -805,6 +805,13 @@ def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path |
             "counts": cam_counts,
         })
 
+    if not any(cam.get("count_quality") == "available" for cam in cam_summaries):
+        return {
+            "status": "Unavailable", "towards_jb_status": "Unavailable", "towards_sg_status": "Unavailable",
+            "towards_jb_count_reason": jb_count_reason, "total_vehicles": None, "weighted_load": None,
+            "towards_jb": None, "towards_sg": None, "counts": None, "cameras": cam_summaries,
+        }
+
     weighted_total = totals["car"] + 0.5 * totals["motorcycle"] + 2.0 * (totals["bus"] + totals["truck"])
     jb_status = load_level(weighted_jb, smooth_max=15.0, moderate_max=27.0)
     sg_status = load_level(weighted_sg, smooth_max=15.0, moderate_max=27.0)

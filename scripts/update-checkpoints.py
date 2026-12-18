@@ -1,6 +1,7 @@
 import json
+import re
 import requests
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -8,61 +9,75 @@ OUTPUT_FILE = BASE_DIR / "data" / "checkpoints.json"
 
 API_URL = "https://api.data.gov.sg/v1/transport/traffic-images"
 
-WOODLANDS_BOX = {
-    "min_lat": 1.42,
-    "max_lat": 1.48,
-    "min_lon": 103.74,
-    "max_lon": 103.80,
+LTA_URL = "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras.html"
+SGT = timezone(timedelta(hours=8))
+LOCATIONS = {
+    "2701": [1.447023728, 103.7716543],
+    "2702": [1.445554109, 103.7683397],
+    "2704": [1.429588536, 103.769311],
+    "4703": [1.348697862, 103.6350413],
+    "4712": [1.341244001, 103.6439134],
+    "4713": [1.347645829, 103.6366955],
 }
-
-TUAS_BOX = {
-    "min_lat": 1.30,
-    "max_lat": 1.37,
-    "min_lon": 103.62,
-    "max_lon": 103.68,
-}
+FRAME = re.compile(r"""src\s*=\s*["'](https://datamall\.lta\.gov\.sg/trafficsmart/images/(\d{4})_\d{4}_(\d{14})_[a-fA-F0-9]+\.jpg)["']""")
+IMAGE = re.compile(r"https://(?:images\.data\.gov\.sg|datamall\.lta\.gov\.sg)/[\w./-]+\.jpg")
 
 
-def in_box(location, box):
-    lat = location.get("latitude")
-    lon = location.get("longitude")
-
-    return (
-        lat is not None
-        and lon is not None
-        and box["min_lat"] <= lat <= box["max_lat"]
-        and box["min_lon"] <= lon <= box["max_lon"]
-    )
+def merge(frames, camera):
+    if not isinstance(camera, dict):
+        return
+    cid = str(camera.get("camera_id"))
+    image = camera.get("image")
+    if cid not in LOCATIONS or not isinstance(image, str) or not IMAGE.fullmatch(image):
+        return
+    try:
+        stamp = datetime.fromisoformat(camera.get("timestamp"))
+        if stamp.tzinfo is None:
+            return
+        stamp = stamp.astimezone(SGT)
+    except (TypeError, ValueError, OverflowError):
+        return
+    if cid in frames and stamp.isoformat() <= frames[cid]["timestamp"]:
+        return
+    lat, lon = LOCATIONS[cid]
+    frames[cid] = dict(camera_id=cid, image=image, timestamp=stamp.isoformat(), latitude=lat, longitude=lon)
 
 
 def main():
-    res = requests.get(API_URL, timeout=20)
-    res.raise_for_status()
+    frames = {}
+    for url in (LTA_URL, API_URL):
+        try:
+            response = requests.get(url, timeout=12)
+            response.raise_for_status()
+            if url == LTA_URL:
+                for image, cid, raw in FRAME.findall(response.text):
+                    try:
+                        stamp = datetime.strptime(raw, "%Y%m%d%H%M%S").replace(tzinfo=SGT)
+                    except ValueError:
+                        continue
+                    merge(frames, dict(camera_id=cid, image=image, timestamp=stamp.isoformat()))
+            else:
+                for camera in response.json()["items"][0]["cameras"]:
+                    merge(frames, camera)
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
+            print(f"Camera feed failed: {url} ({type(exc).__name__})")
 
-    payload = res.json()
-    cameras = payload["items"][0]["cameras"]
+    if OUTPUT_FILE.exists():
+        previous = json.loads(OUTPUT_FILE.read_text(encoding="utf-8"))
+        if not frames and (previous.get("woodlands") or previous.get("tuas")):
+            print("No live frames. Keeping previous checkpoint snapshot.")
+            return
+        for key in ("woodlands", "tuas"):
+            for camera in previous.get(key, []):
+                merge(frames, camera)
+    if not frames:
+        raise RuntimeError("No checkpoint cameras available")
 
-    woodlands = []
-    tuas = []
-
-    for cam in cameras:
-        item = {
-            "camera_id": cam.get("camera_id"),
-            "image": cam.get("image"),
-            "timestamp": cam.get("timestamp"),
-            "latitude": cam.get("location", {}).get("latitude"),
-            "longitude": cam.get("location", {}).get("longitude"),
-        }
-
-        if in_box(cam.get("location", {}), WOODLANDS_BOX):
-            woodlands.append(item)
-
-        if in_box(cam.get("location", {}), TUAS_BOX):
-            tuas.append(item)
-
+    woodlands = [frames[k] for k in LOCATIONS if k.startswith("27") and k in frames]
+    tuas = [frames[k] for k in LOCATIONS if k.startswith("47") and k in frames]
     data = {
-        "source_name": "LTA / data.gov.sg",
-        "source_url": "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras/woodlands.html",
+        "source_name": "LTA OneMotoring",
+        "source_url": LTA_URL,
         "last_updated": datetime.now(timezone.utc).isoformat(),
         "woodlands": woodlands,
         "tuas": tuas,

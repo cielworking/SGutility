@@ -215,6 +215,10 @@ class CheckpointAiTests(unittest.TestCase):
             self.assertIn(loc, data)
             with self.subTest(location=loc):
                 group = data[loc]
+                if group["status"] == "Unavailable":
+                    for field in ("total_vehicles", "weighted_load", "towards_jb", "towards_sg", "counts"):
+                        self.assertIsNone(group[field], field)
+                    continue
                 self.assertIs(type(group["towards_sg"]), int)
                 self.assertGreaterEqual(group["towards_sg"], 0)
                 if group["status"] == "Partial":

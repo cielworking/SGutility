@@ -166,6 +166,8 @@ def render_checkpoint_ai(traffic, location_key):
     if not traffic or location_key not in traffic:
         return ""
     loc = traffic.get(location_key) or {}
+    if loc.get("status") == "Unavailable" or not loc.get("cameras"):
+        return f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">Traffic counts unavailable</div>'
     notice = outbound_count_notice(loc, location_key)
     status = "Partial reading" if notice else str(loc.get("status") or "Unknown")
     hide_total = notice or location_key == "woodlands"
@@ -309,7 +311,9 @@ def render_travel_briefing(checkpoints, traffic, weather):
         psi_str = f"{psi_val} ({psi_band(psi_val)})" if isinstance(psi_val, (int, float)) else "—"
         pm25_str = f"{pm25_val} µg/m³ ({pm25_band(pm25_val)})" if isinstance(pm25_val, (int, float)) else "—"
 
-        if loc_key == "woodlands" and loc_t:
+        if not loc_t.get("cameras") or loc_t.get("status") == "Unavailable":
+            road_detail = "Traffic counts unavailable."
+        elif loc_key == "woodlands":
             road_detail = f"Towards JB: {to_jb} ({jb_st}). Towards SG: {html.escape(woodlands_inbound_text(loc_t))}."
         elif notice:
             road_detail = f"Towards JB: {html.escape(notice)}. Towards SG: {to_sg} ({sg_st})."
@@ -396,6 +400,8 @@ def render_travel_advisor(traffic, weather=None):
         return '<p class="loading-state">Comparing Woodlands &amp; Tuas traffic…</p>'
     w = traffic["woodlands"]
     t = traffic["tuas"]
+    if any(not loc.get("cameras") or loc.get("status") == "Unavailable" for loc in (w, t)):
+        return '<p class="loading-state">Traffic counts unavailable. No crossing recommendation.</p>'
     w_notice = outbound_count_notice(w, "woodlands")
     t_notice = outbound_count_notice(t, "tuas")
     # Static HTML can be reopened offline at any time. Only the browser may

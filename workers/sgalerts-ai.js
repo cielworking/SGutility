@@ -227,6 +227,58 @@ function getLatestCamTs(data) {
   return stamps.pop() || data?.last_updated || "";
 }
 
+const LOCATIONS = {
+    "2701": [1.447023728, 103.7716543],
+    "2702": [1.445554109, 103.7683397],
+    "2704": [1.429588536, 103.769311],
+    "4703": [1.348697862, 103.6350413],
+    "4712": [1.341244001, 103.6439134],
+    "4713": [1.347645829, 103.6366955],
+};
+
+function hasFrames(data) {
+  return ["woodlands", "tuas"].every(key => {
+    const group = data?.[key];
+    return group?.status !== "Unavailable" && Array.isArray(group?.cameras) &&
+      group.cameras.some(cam => !cam?.error && Date.parse(cam?.timestamp));
+  });
+}
+
+async function fetchLiveCheckpointCameras() {
+  const frames = new Map();
+  function merge(id, image, timestamp, source) {
+    if (!Object.hasOwn(LOCATIONS, id) || typeof image !== "string" ||
+        !/^https:\/\/(?:images\.data\.gov\.sg|datamall\.lta\.gov\.sg)\/[\w./-]+\.jpg$/.test(image)) return;
+    if (typeof timestamp !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(timestamp)) return;
+    const time = Date.parse(timestamp);
+    if (!Number.isFinite(time) || time <= (frames.get(id)?.time ?? 0)) return;
+    const [latitude, longitude] = LOCATIONS[id];
+    const sgt = new Date(time + 8 * 3600000).toISOString().slice(0, 19) + "+08:00";
+    frames.set(id, { time, source, camera: { camera_id: id, image, timestamp: sgt, location: { latitude, longitude } } });
+  }
+
+  const [lta, gov] = await Promise.allSettled([
+    fetch("https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras.html", { signal: AbortSignal.timeout(8000) })
+      .then(r => r.ok ? r.text() : ""),
+    fetch("https://api.data.gov.sg/v1/transport/traffic-images", { signal: AbortSignal.timeout(8000) })
+      .then(r => r.ok ? r.json() : null),
+  ]);
+  const pattern = /src\s*=\s*["'](https:\/\/datamall\.lta\.gov\.sg\/trafficsmart\/images\/(\d{4})_\d{4}_(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)_[a-f0-9]+\.jpg)["']/gi;
+  for (const [, image, id, y, m, d, h, min, sec] of (lta.value || "").matchAll(pattern)) {
+    merge(id, image, y + "-" + m + "-" + d + "T" + h + ":" + min + ":" + sec + "+08:00", "LTA OneMotoring");
+  }
+  const fallback = gov.value?.items?.[0]?.cameras;
+  if (Array.isArray(fallback)) {
+    for (const cam of fallback) merge(String(cam?.camera_id), cam?.image, cam?.timestamp, "data.gov.sg");
+  }
+  if (!frames.size) throw Error("No checkpoint frames available");
+  const selected = [...frames.values()];
+  const cameras = selected.map(row => row.camera).sort((a, b) => a.camera_id.localeCompare(b.camera_id));
+  const timestamp = cameras.map(cam => cam.timestamp).sort().pop();
+  const source = [...new Set(selected.map(row => row.source))].join(" + ");
+  return { items: [{ timestamp, cameras }], source };
+}
+
 export default {
   // Cloudflare Cron Trigger (*/15 * * * *): reliably dispatches GitHub Actions workflows
   // because GitHub's native `on: schedule` cron gets throttled to 8-10 hour gaps.
@@ -256,6 +308,19 @@ export default {
       return new Response(null, { status: 204, headers: CORS });
     }
     const url = new URL(request.url);
+    // Public camera metadata only. No AI or GitHub requests on this path.
+    if (url.pathname === "/api/checkpoint-ai/cameras") {
+      if (request.method !== "GET") return new Response(null, { status: 405, headers: { ...CORS, Allow: "GET, OPTIONS" } });
+      try {
+        return Response.json(await fetchLiveCheckpointCameras(), {
+          headers: { ...CORS, "Cache-Control": "public, max-age=30, s-maxage=60" },
+        });
+      } catch {
+        return Response.json({ error: "Camera feeds unavailable" }, {
+          status: 502, headers: { ...CORS, "Cache-Control": "no-store" },
+        });
+      }
+    }
     const force = url.searchParams.get("refresh") === "1";
     const cacheKey = new Request(url.origin + "/api/checkpoint-ai", { method: "GET" });
     const cache = caches.default;
@@ -265,6 +330,7 @@ export default {
     if (cachedResp) {
       try {
         cachedData = await cachedResp.clone().json();
+        if (!hasFrames(cachedData)) cachedData = null;
       } catch {}
     }
 
@@ -278,12 +344,11 @@ export default {
         cf: { cacheTtl: 45, cacheEverything: true },
       });
       if (ghRes.ok) ghData = await ghRes.json();
+      if (!hasFrames(ghData)) ghData = null;
     } catch {}
 
     try {
-      const ltaRes = await fetch("https://api.data.gov.sg/v1/transport/traffic-images");
-      if (!ltaRes.ok) throw new Error("LTA upstream " + ltaRes.status);
-      const ltaData = await ltaRes.json();
+      const ltaData = await fetchLiveCheckpointCameras();
       const allCams = ltaData?.items?.[0]?.cameras || [];
       const byId = Object.fromEntries(allCams.map(c => [String(c.camera_id), c]));
 
@@ -323,6 +388,9 @@ export default {
       }
 
       // 3. GitHub cron lagged >8 min behind live camera: run real-time DETR-ResNet-50 bounding-box detector (~7 Neurons, zero VLM hallucination)
+      if (!picked.some(cam => cam.camera_id.startsWith("27")) || !picked.some(cam => cam.camera_id.startsWith("47"))) {
+        throw Error("Incomplete checkpoint coverage");
+      }
       const results = await Promise.all(picked.map(cam => detectCameraDetr(env, cam)));
       const woodlands = summarizeGroup(results.filter(r => r.camera_id === "2701" || r.camera_id === "2702"));
       const tuas = summarizeGroup(results.filter(r => r.camera_id === "4703" || r.camera_id === "4713"));

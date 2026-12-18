@@ -108,8 +108,18 @@ async function refreshCheckpointAi(force = false) {
   const api = live.value;
   const latestFrame = data => Math.max(0, ...["woodlands", "tuas"].flatMap(key =>
     (data?.[key]?.cameras || []).map(cam => Date.parse(cam.timestamp) || 0)));
-  const feeds = [gh, api].filter(data => data?.woodlands && data?.tuas);
+  const feeds = [gh, api].filter(data => ["woodlands", "tuas"].every(key => {
+    const group = data?.[key];
+    return group?.status !== "Unavailable" && Array.isArray(group?.cameras) &&
+      group.cameras.some(cam => !cam?.error && Date.parse(cam?.timestamp));
+  }));
   if (!feeds.length) {
+    if (!checkpointTraffic?.woodlands && (gh?.woodlands || api?.woodlands)) {
+      document.querySelectorAll("[data-checkpoint-ai], [data-travel-advisor], [data-briefing-road]").forEach(panel => {
+        panel.hidden = false;
+        panel.textContent = "Traffic counts unavailable";
+      });
+    }
     renderTravelAdvisor();
     return;
   }
@@ -127,58 +137,38 @@ async function refreshCheckpointData(forceAi = false) {
   }
 
   try {
-    let payload;
-    if (!forceAi && window.__checkpointImages) {
-      const pending = window.__checkpointImages;
-      window.__checkpointImages = null;
-      payload = await pending;
-    } else {
-      const res = await fetch("https://api.data.gov.sg/v1/transport/traffic-images", { cache: "no-store" });
-      if (!res.ok) throw new Error("checkpoint");
-      payload = await res.json();
+    const pending = !forceAi && window.__checkpointImages;
+    window.__checkpointImages = null;
+    const ids = { woodlands: ["2701", "2702", "2704"], tuas: ["4703", "4712", "4713"] };
+    const frames = new Map();
+    function add(camera) {
+      const id = String(camera?.camera_id);
+      if (!ids.woodlands.includes(id) && !ids.tuas.includes(id)) return;
+      if (!/^https:\/\/(?:images\.data\.gov\.sg|datamall\.lta\.gov\.sg)\/[\w./-]+\.jpg$/.test(camera.image)) return;
+      const stamp = Date.parse(camera.timestamp);
+      if (!stamp || stamp <= (Date.parse(frames.get(id)?.timestamp) || 0)) return;
+      frames.set(id, { ...camera, ...camera.location, camera_id: id });
     }
-    const cameras = payload?.items?.[0]?.cameras || [];
-    const woodlands = [];
-    const tuas = [];
-
-    cameras.forEach(cam => {
-      const lat = cam.location.latitude;
-      const lon = cam.location.longitude;
-      const item = {
-        camera_id: cam.camera_id,
-        image: cam.image,
-        timestamp: cam.timestamp,
-        latitude: lat,
-        longitude: lon
-      };
-
-      if (lat >= 1.42 && lat <= 1.48 && lon >= 103.74 && lon <= 103.80) {
-        woodlands.push(item);
-      }
-
-      if (lat >= 1.30 && lat <= 1.37 && lon >= 103.62 && lon <= 103.68) {
-        tuas.push(item);
-      }
-    });
-
-    if (!woodlands.length || !tuas.length) {
-      const fallback = await fetch("./data/checkpoints.json").then(r => r.json());
-      checkpointData = {
-        source_name: fallback.source_name || "LTA / data.gov.sg",
-        source_url: fallback.source_url || "https://api.data.gov.sg/v1/transport/traffic-images",
-        last_updated: new Date().toISOString(),
-        woodlands: woodlands.length ? woodlands : (fallback.woodlands || []),
-        tuas: tuas.length ? tuas : (fallback.tuas || [])
-      };
-    } else {
-      checkpointData = {
-        source_name: "LTA / data.gov.sg live API",
-        source_url: "https://api.data.gov.sg/v1/transport/traffic-images",
-        last_updated: new Date().toISOString(),
-        woodlands,
-        tuas
-      };
+    for (const url of ["/api/checkpoint-ai/cameras", "https://api.data.gov.sg/v1/transport/traffic-images", "./data/checkpoints.json"]) {
+      try {
+        const options = { cache: "no-store" };
+        if (typeof AbortSignal.timeout === "function") options.signal = AbortSignal.timeout(10000);
+        const payload = pending && url.startsWith("/api/") ? await pending :
+          await fetch(url, options).then(r => r.ok ? r.json() : null);
+        const cameras = payload?.items?.[0]?.cameras ?? [payload?.woodlands, payload?.tuas].flat();
+        if (Array.isArray(cameras)) cameras.forEach(add);
+        if (frames.size === 6) break;
+      } catch { /* Try the next source, keeping any usable frames. */ }
     }
+    for (const key of Object.keys(ids)) (checkpointData[key] || []).forEach(add);
+    if (!frames.size) throw Error("No checkpoint images available");
+    checkpointData = {
+      source_name: "LTA OneMotoring / data.gov.sg",
+      source_url: "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras.html",
+      last_updated: new Date().toISOString(),
+      woodlands: ids.woodlands.map(id => frames.get(id)).filter(Boolean),
+      tuas: ids.tuas.map(id => frames.get(id)).filter(Boolean)
+    };
 
     // Render camera photos immediately without waiting for AI inference
     renderCheckpoints();
@@ -188,14 +178,7 @@ async function refreshCheckpointData(forceAi = false) {
     void refreshCheckpointAi(forceAi);
   } catch (err) {
     console.error("Live checkpoint refresh failed:", err);
-
-    try {
-      checkpointData = await fetch("./data/checkpoints.json").then(r => r.json());
-      renderCheckpoints();
-      updateTravelBriefing(true);
-    } catch (fallbackErr) {
-      console.error("Cached checkpoint data failed:", fallbackErr);
-    }
+    void refreshCheckpointAi(forceAi);
   }
 
   if (btn) {
