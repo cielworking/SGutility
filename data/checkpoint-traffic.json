@@ -1,91 +1,71 @@
 {
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-18T18:16:21.809539+00:00",
+  "last_updated": "2026-12-18T18:31:21.172518+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "status": "Heavy",
     "towards_jb_status": "Heavy",
     "towards_sg_status": "Smooth",
     "towards_jb_count_reason": null,
-    "total_vehicles": 42,
-    "weighted_load": 42.5,
-    "towards_jb": 37,
-    "towards_sg": 5,
+    "total_vehicles": 79,
+    "weighted_load": 54.5,
+    "towards_jb": 75,
+    "towards_sg": 4,
     "counts": {
-      "car": 25,
-      "motorcycle": 11,
-      "bus": 1,
-      "truck": 5
-    },
-    "cameras": [
-      {
-        "camera_id": "2701",
-        "label": "Woodlands Causeway",
-        "timestamp": "2026-12-19T02:15:00+08:00",
-        "count_quality": "available",
-        "total_vehicles": 14,
-        "towards_jb": 9,
-        "towards_sg": 5,
-        "counts": {
-          "car": 12,
-          "motorcycle": 0,
-          "bus": 0,
-          "truck": 2
-        }
-      },
-      {
-        "camera_id": "2702",
-        "label": "Woodlands Checkpoint / BKE",
-        "timestamp": "2026-12-19T02:15:00+08:00",
-        "count_quality": "available",
-        "total_vehicles": 28,
-        "towards_jb": 28,
-        "towards_sg": 0,
-        "counts": {
-          "car": 13,
-          "motorcycle": 11,
-          "bus": 1,
-          "truck": 3
-        }
-      }
-    ]
-  },
-  "tuas": {
-    "status": "Smooth",
-    "towards_jb_status": "Smooth",
-    "towards_sg_status": "Smooth",
-    "towards_jb_count_reason": null,
-    "total_vehicles": 7,
-    "weighted_load": 7.0,
-    "towards_jb": 5,
-    "towards_sg": 2,
-    "counts": {
-      "car": 4,
-      "motorcycle": 2,
+      "car": 27,
+      "motorcycle": 51,
       "bus": 0,
       "truck": 1
     },
     "cameras": [
       {
-        "camera_id": "4703",
-        "label": "Tuas Second Link",
-        "timestamp": "2026-12-19T02:15:01+08:00",
+        "camera_id": "2701",
+        "label": "Woodlands Causeway",
+        "timestamp": "2026-12-19T02:29:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 7,
-        "towards_jb": 5,
-        "towards_sg": 2,
+        "total_vehicles": 11,
+        "towards_jb": 8,
+        "towards_sg": 3,
         "counts": {
-          "car": 4,
-          "motorcycle": 2,
+          "car": 10,
+          "motorcycle": 0,
           "bus": 0,
           "truck": 1
         }
       },
       {
-        "camera_id": "4713",
-        "label": "Tuas Checkpoint (Outbound to Johor)",
-        "timestamp": "2026-12-19T02:15:01+08:00",
+        "camera_id": "2702",
+        "label": "Woodlands Checkpoint / BKE",
+        "timestamp": "2026-12-19T02:29:00+08:00",
+        "count_quality": "available",
+        "total_vehicles": 68,
+        "towards_jb": 67,
+        "towards_sg": 1,
+        "counts": {
+          "car": 17,
+          "motorcycle": 51,
+          "bus": 0,
+          "truck": 0
+        }
+      }
+    ]
+  },
+  "tuas": {
+    "status": "Partial",
+    "towards_jb_status": "Unavailable",
+    "towards_sg_status": "Smooth",
+    "towards_jb_count_reason": "glare",
+    "total_vehicles": null,
+    "weighted_load": null,
+    "towards_jb": null,
+    "towards_sg": 0,
+    "counts": null,
+    "cameras": [
+      {
+        "camera_id": "4703",
+        "label": "Tuas Second Link",
+        "timestamp": "2026-12-19T02:29:00+08:00",
         "count_quality": "available",
         "total_vehicles": 0,
         "towards_jb": 0,
@@ -96,6 +76,16 @@
           "bus": 0,
           "truck": 0
         }
+      },
+      {
+        "camera_id": "4713",
+        "label": "Tuas Checkpoint (Outbound to Johor)",
+        "timestamp": "2026-12-19T02:29:00+08:00",
+        "count_quality": "glare",
+        "total_vehicles": null,
+        "towards_jb": null,
+        "towards_sg": null,
+        "counts": null
       }
     ]
   }
