@@ -117,6 +117,7 @@ async function refreshCheckpointAi(force = false) {
       panel.hidden = false;
       panel.textContent = "Traffic readings unavailable";
     });
+    document.querySelectorAll(".camera-photo-time").forEach(clock => { clock.hidden = false; });
     renderGlance();
     return;
   }
@@ -506,187 +507,47 @@ function scrollNews(direction) {
    CHECKPOINT CAMERAS
    ========================= */
 
-function cameraMarkup(cam, title, prioritize) {
-  const cameraId = escapeHtml(cam.camera_id);
-  const imageUrl = escapeHtml(cam.image);
-  const caption = escapeHtml(`${title} - Camera ${cam.camera_id}`);
-  const stamp = escapeHtml(cam.timestamp || "");
-  const priority = prioritize ? 'fetchpriority="high"' : 'loading="lazy"';
-  return `
-    <button class="checkpoint-camera" type="button" data-camera-id="${cameraId}"
-            onclick="openImageModal('${imageUrl}', '${caption}', this)"
-            aria-label="Enlarge ${escapeHtml(title)} traffic camera ${cameraId}">
-      <img src="${imageUrl}" alt="${escapeHtml(title)} traffic camera ${cameraId}" width="1920" height="1069" data-timestamp="${stamp}" ${priority} decoding="async">
-      <span>Camera ${cameraId} · Image: ${formatTimestamp(cam.timestamp)}</span>
-    </button>
-  `;
-}
-
-function bindCamera(button, cam, title, shownUrl) {
-  const caption = `${title} - Camera ${cam.camera_id}`;
-  const safeUrl = String(shownUrl).replaceAll("\\", "\\\\").replaceAll("'", "\\'");
-  const safeCaption = caption.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
-  button.dataset.cameraId = String(cam.camera_id);
-  button.setAttribute("onclick", `openImageModal('${safeUrl}', '${safeCaption}', this)`);
-  button.setAttribute("aria-label", `Enlarge ${title} traffic camera ${cam.camera_id}`);
-  const span = button.querySelector("span");
-  if (span) span.textContent = `Camera ${cam.camera_id} · Image: ${formatTimestamp(cam.timestamp)}`;
-}
-
-function syncCamera(button, cam, title) {
-  const img = button.querySelector("img");
-  if (!img || !cam.image) return;
-  const nextUrl = String(cam.image);
-  const nextTime = Date.parse(cam.timestamp) || 0;
-  const currentTime = Date.parse(img.dataset.timestamp || "") || 0;
-  const currentUrl = img.getAttribute("src") || "";
-  const fallback = img.dataset.src || "";
-  const paintUrl = (url, stamp) => {
-    if (img.getAttribute("fetchpriority") === "high") img.fetchPriority = "high";
-    img.src = url;
-    if (stamp) img.dataset.timestamp = stamp;
-    bindCamera(button, cam, title, url);
-  };
-  if (!currentUrl) {
-    const chosen = nextUrl && nextTime >= currentTime ? nextUrl : (fallback || nextUrl);
-    if (chosen) paintUrl(chosen, chosen === nextUrl ? cam.timestamp : "");
-    return;
-  }
-  if (nextUrl !== currentUrl && nextTime > currentTime) {
-    const upgrade = () => {
-      if (img.getAttribute("src") === nextUrl) return;
-      paintUrl(nextUrl, cam.timestamp || "");
-    };
-    if (img.complete && img.naturalWidth > 0) upgrade();
-    else if (img.dataset.upgradeSrc !== nextUrl) {
-      img.dataset.upgradeSrc = nextUrl;
-      const once = () => {
-        img.removeEventListener("load", once);
-        img.removeEventListener("error", once);
-        upgrade();
-      };
-      img.addEventListener("load", once);
-      img.addEventListener("error", once);
-    }
-  } else if (nextUrl === currentUrl && cam.timestamp && !img.dataset.timestamp) {
-    img.dataset.timestamp = cam.timestamp;
-  }
-  bindCamera(button, cam, title, img.getAttribute("src") || nextUrl);
-}
-
-function renderCheckpointTeaser(box) {
-  const tuasWanted = ["4703", "4713"];
-  const tuasPicked = tuasWanted
-    .map(id => (checkpointData.tuas || []).find(c => String(c.camera_id) === id))
-    .filter(Boolean);
-  const groups = [
-    ["#cp-panel-woodlands", "Woodlands Checkpoint", (checkpointData.woodlands || []).slice(0, 2)],
-    ["#cp-panel-tuas", "Tuas Checkpoint", tuasPicked.length ? tuasPicked : (checkpointData.tuas || []).slice(0, 2)]
-  ];
-  groups.forEach(([selector, title, cameras]) => {
-    const panel = box.querySelector(selector);
-    const grid = panel?.querySelector(".checkpoint-grid");
-    if (!grid) return;
-    if (!cameras.length) {
-      if (!grid.querySelector(".checkpoint-camera")) {
-        grid.innerHTML = '<p class="glance-metric">—</p><p class="glance-check">Check live</p>';
-      }
-      return;
-    }
-    const buttons = [...grid.querySelectorAll(".checkpoint-camera")];
-    const same = buttons.length === cameras.length && cameras.every(cam => buttons.some(button => button.dataset.cameraId === String(cam.camera_id)));
-    if (same) {
-      cameras.forEach(cam => {
-        const button = buttons.find(node => node.dataset.cameraId === String(cam.camera_id));
-        if (button) syncCamera(button, cam, title);
-      });
-      return;
-    }
-    grid.innerHTML = cameras.map((cam, index) => cameraMarkup(cam, title, title.startsWith("Woodlands") && index === 0)).join("");
-  });
-  renderSummary();
+function photoTime(stamp) {
+  if (!Number.isFinite(Date.parse(stamp))) return "Time unavailable";
+  const date = new Date(stamp);
+  const day = new Intl.DateTimeFormat("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric" });
+  const prefix = day.format(date) === day.format(new Date(Date.now())) ? "" : day.format(date) + ", ";
+  return prefix + shortClockSgt(stamp);
 }
 
 function renderCheckpoints() {
   const box = document.getElementById("checkpointResult");
   if (!box) return;
-  if (box.dataset.checkpointTeaser === "tabs" || box.dataset.checkpointTeaser === "dual") {
-    renderCheckpointTeaser(box);
-    return;
-  }
-
-  const woodlands = checkpointData.woodlands || [];
-  const tuas = checkpointData.tuas || [];
-  const filter = box.dataset.checkpointFilter || "all";
-  let aiPanel = box.querySelector("[data-checkpoint-ai]");
-  if (!aiPanel && (filter === "woodlands" || filter === "tuas")) {
-    aiPanel = document.createElement("div");
-    aiPanel.className = "ai-traffic-panel";
-    aiPanel.dataset.checkpointAi = filter;
-    aiPanel.hidden = true;
-    box.prepend(aiPanel);
-  }
-  const groups = [];
-  if (filter !== "tuas") groups.push(["Woodlands Checkpoint", woodlands.slice(0, 4)]);
-  if (filter !== "woodlands") groups.push(["Tuas Checkpoint", tuas.slice(0, 4)]);
-
-  const existingGroups = [...box.querySelectorAll(".checkpoint-group")];
-  const canUpdate = existingGroups.length === groups.length && groups.every(([, cameras], index) => {
-    const buttons = [...existingGroups[index].querySelectorAll(".checkpoint-camera")];
-    if (buttons.length !== cameras.length || !cameras.length) return false;
-    const ids = new Set(cameras.map(cam => String(cam.camera_id)));
-    return buttons.every(button => ids.has(button.dataset.cameraId));
-  });
-
-  if (canUpdate) {
-    groups.forEach(([title, cameras], index) => {
-      const buttons = [...existingGroups[index].querySelectorAll(".checkpoint-camera")];
-      cameras.forEach(cam => {
-        const button = buttons.find(node => node.dataset.cameraId === String(cam.camera_id));
-        if (button) syncCamera(button, cam, title);
-      });
-    });
-    const note = box.querySelector(".note");
-    if (note) {
-      note.textContent = `Source: ${checkpointData.source_name}. Last fetched: ${formatTimestamp(checkpointData.last_updated)}.`;
+  const frames = new Map([...(checkpointData.woodlands || []), ...(checkpointData.tuas || [])]
+    .map(cam => [String(cam.camera_id), cam]));
+  box.querySelectorAll(".camera-view [data-camera-id]").forEach(button => {
+    const img = button.querySelector("img");
+    const clock = button.closest(".camera-view").querySelector(".camera-photo-time");
+    const update = () => {
+      const missing = !img.getAttribute("src") || (img.complete && !img.naturalWidth);
+      button.disabled = missing;
+      clock.textContent = missing ? "" : "Photo " + photoTime(img.dataset.timestamp);
+      updateCameraTimes(button.closest(".camera-view"));
+    };
+    img.onload = img.onerror = update;
+    const cam = frames.get(button.dataset.cameraId);
+    if (cam?.image && Date.parse(cam.timestamp) > (Date.parse(img.dataset.timestamp) || 0)) {
+      img.dataset.timestamp = cam.timestamp;
+      img.src = cam.image;
     }
-    renderSummary();
-    return;
-  }
-
-  let imageIndex = 0;
-  const prioritizeFirst = filter === "woodlands" || filter === "tuas";
-
-  function cameraGroup(title, cameras) {
-    const cards = cameras.map(cam => {
-      const markup = cameraMarkup(cam, title, prioritizeFirst && imageIndex === 0);
-      imageIndex += 1;
-      return markup;
-    }).join("");
-    return `
-      <div class="checkpoint-group">
-        <h3>${title}</h3>
-        ${
-          cameras.length
-            ? `<div class="checkpoint-grid">${cards}</div>`
-            : `<p class="checkpoint-empty">No camera images found.</p>`
-        }
-      </div>
-    `;
-  }
-
-  box.innerHTML = `
-    <div class="checkpoint-layout${filter === "all" ? "" : " single-location"}">
-      ${groups.map(([title, cameras]) => cameraGroup(title, cameras)).join("")}
-    </div>
-    <div class="note">
-      Source: ${checkpointData.source_name}. Last fetched: ${formatTimestamp(checkpointData.last_updated)}.
-    </div>
-  `;
-
-  // Replacing camera cards must not remove the independently rendered AI panel.
-  if (aiPanel) box.prepend(aiPanel);
+    update();
+  });
   renderSummary();
+}
+
+function updateCameraTimes(view) {
+  const reading = view.querySelector(".camera-clock[data-stamp]");
+  const photo = view.querySelector(".camera-photo-time");
+  if (!reading) return;
+  const shot = view.querySelector("img").dataset.timestamp;
+  const sameFrame = photo.textContent && Date.parse(shot) === Date.parse(reading.dataset.stamp);
+  photo.hidden = Boolean(sameFrame);
+  reading.textContent = (sameFrame ? "Photo and traffic " : "Traffic ") + shortClockSgt(reading.dataset.stamp);
 }
 
 function openImageModal(imageUrl, caption, trigger) {
@@ -1631,7 +1492,7 @@ function updateTravelBriefing(force = false) {
     const loc = checkpointTraffic?.[key];
     const roadEl = document.querySelector(`[data-briefing-road="${key}"]`);
     if (roadEl && loc && checkpointTraffic.schema === 2) {
-      roadEl.innerHTML = laneReadings(loc, true) + `<br><a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
+      roadEl.innerHTML = laneReadings(loc, { compact: true }) + ` <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
       return;
     }
     if (roadEl && loc) {
@@ -1789,24 +1650,43 @@ function travelAdvisorFreshness(w, t, now) {
   return { expires };
 }
 
-function laneReadings(group, compact = false) {
-  return group.cameras.map(cam => {
-    const time = /(?:Z|[+-]\d{2}:\d{2})$/.test(cam.timestamp) ? Date.parse(cam.timestamp) : NaN;
-    const age = Date.now() - time;
-    const fresh = age >= 0 && age < MAX_ADVISOR_FRAME_AGE_MS;
-    const lanes = ["towards_jb", "towards_sg"].filter(d => d + "_status" in cam).map(d => {
-      const state = cam[d + "_status"];
-      const known = fresh && ["Smooth", "Moderate", "Heavy"].includes(state) &&
-        Number.isSafeInteger(cam[d]) && cam[d] >= 0;
-      const text = known ? state + (compact ? "" : " (" + cam[d] + " detected)") :
-        fresh && state === "Queue likely" ? "Queue likely" : "Uncertain";
-      return (d === "towards_jb" ? "Towards JB " : "Towards SG ") + text;
-    });
-    const clock = fresh ? shortClockSgt(cam.timestamp) + " SGT" : "out of date";
-    const name = escapeHtml(cam.label || "Cam") + " " + escapeHtml(String(cam.camera_id));
-    const reason = ["glare", "contraflow"].includes(cam.count_quality) ? " · " + cam.count_quality : "";
-    return `<span><strong>${name}</strong> · ${clock}${reason}<br>${lanes.join(" · ") || "Uncertain"}</span>`;
-  }).join("<br>") || "Traffic readings unavailable";
+function cameraReading(cam, compact, now) {
+  const time = /(?:Z|[+-]\d{2}:\d{2})$/.test(cam.timestamp) ? Date.parse(cam.timestamp) : NaN;
+  const age = now - time;
+  const fresh = age >= 0 && age < MAX_ADVISOR_FRAME_AGE_MS;
+  const clock = fresh ? "As of " + shortClockSgt(cam.timestamp) + " SGT" : "Out of date";
+  const lanes = fresh && ["towards_jb", "towards_sg"].filter(d => d + "_status" in cam).map(d => {
+    const state = cam[d + "_status"];
+    const known = ["Smooth", "Moderate", "Heavy"].includes(state) &&
+      Number.isSafeInteger(cam[d]) && cam[d] >= 0;
+    const status = known || state === "Queue likely" ? state : "Uncertain";
+    const count = known && !compact
+      ? `<span class="lane-count">${cam[d]} ${cam[d] === 1 ? "vehicle" : "vehicles"}</span>` : "";
+    return `<span class="lane-row"><span>${d === "towards_jb" ? "To JB" : "To SG"}</span>
+      <strong data-status="${status}">${status}</strong>${count}</span>`;
+  }).join("");
+  const id = "Camera " + escapeHtml(cam.camera_id);
+  const name = cam.label ? `<strong>${escapeHtml(cam.label)}</strong> <span class="lane-meta">${id}</span>` : `<strong>${id}</strong>`;
+  const reason = cam.count_quality === "glare" ? "Camera glare" :
+    cam.count_quality === "contraflow" ? "Contraflow" : "";
+  return { clock, name, lanes, reason };
+}
+
+function laneReadings(group, { compact = false, title = "Traffic estimates" } = {}) {
+  const heading = compact ? "" : `<strong>${escapeHtml(title)}</strong>`;
+  if (!group.cameras.length) return `${heading} <span class="lane-meta">Traffic readings unavailable</span>`;
+  const now = Date.now();
+  const readings = group.cameras.map(cam => cameraReading(cam, compact, now));
+  const sharedTime = readings.every(r => r.clock === readings[0].clock) ? readings[0].clock : "";
+  const blocks = readings.map(({ clock, name, lanes, reason }) =>
+    `<span class="lane-camera"><span class="lane-name">${name}</span>
+      ${sharedTime ? "" : `<span class="lane-meta">${clock}</span>`}
+      ${lanes || '<span class="lane-meta">No current reading</span>'}
+      ${reason ? `<span class="lane-meta">${reason}</span>` : ""}</span>`
+  ).join("");
+  const clock = sharedTime ? `<span class="lane-meta">${sharedTime}</span>` : "";
+  const header = heading || clock ? `<span class="lane-heading">${heading}${clock}</span>` : "";
+  return `${header}<span class="lane-cameras">${blocks}</span>`;
 }
 
 function renderTravelAdvisor() {
@@ -1818,12 +1698,12 @@ function renderTravelAdvisor() {
   if (!w || !t) return;
 
   if (checkpointTraffic.schema === 2) {
-    advisor.innerHTML = '<strong>Checkpoint traffic by camera</strong><div class="travel-advisor-grid">' +
+    advisor.innerHTML = '<strong>Checkpoint traffic estimates</strong><div class="travel-advisor-grid">' +
       [["woodlands", w, "Woodlands"], ["tuas", t, "Tuas"]].map(([key, group, title]) =>
-        `<div class="travel-route-box"><strong>${title}</strong><div>${laneReadings(group)}</div>
+        `<div class="travel-route-box"><div>${laneReadings(group, { title })}</div>
          <span data-advisor-weather="${key}">${advisorWeatherLine(key, "")}</span>
          <a class="detail-link" href="/${key}-checkpoint.html">All ${title} cameras →</a></div>`
-      ).join("") + '</div><p class="ai-traffic-disclaimer">Visible traffic only. Dense queues can hide vehicles. Camera counts do not measure crossing time.</p>';
+      ).join("") + '</div><p class="ai-traffic-disclaimer">Vehicle counts don’t tell you how long it will take to cross.</p>';
     return;
   }
   const wJb = Number(w.towards_jb || 0);
@@ -1916,16 +1796,17 @@ function formatRoughCount(value) {
   return `~${Math.floor(n / 20) * 20}+`;
 }
 
-function renderCheckpointAi() {
+function renderLegacyCheckpointPanels() {
   const panels = document.querySelectorAll("[data-checkpoint-ai]");
   panels.forEach(panel => {
+    if (panel.dataset.readingId) return;
     const key = panel.dataset.checkpointAi;
     const loc = checkpointTraffic?.[key];
     if (!loc) return;
     panel.hidden = false;
     if (checkpointTraffic.schema === 2) {
       panel.innerHTML = '<strong>Traffic by camera</strong><div>' + laneReadings(loc) +
-        '</div><p class="ai-traffic-disclaimer">Visible vehicles only. Dense queues can hide vehicles. Counts are hidden when uncertain.</p>';
+        '</div><p class="ai-traffic-disclaimer">Only visible vehicles are counted. Uncertain counts are hidden.</p>';
       return;
     }
     const notice = outboundCountNotice(loc, key);
@@ -1957,6 +1838,30 @@ function renderCheckpointAi() {
       </div>
       <p class="ai-traffic-disclaimer">Rough visual estimate from public LTA CCTV — not an exact vehicle count; indoor immigration hall queues may differ.</p>
     `;
+  });
+
+}
+
+function renderCheckpointAi() {
+  renderLegacyCheckpointPanels();
+  const now = Date.now();
+  document.querySelectorAll("[data-reading-id]").forEach(panel => {
+    const view = panel.closest(".camera-view");
+    view.querySelector(".camera-photo-time").hidden = false;
+    const group = checkpointTraffic[panel.dataset.checkpointAi];
+    const cam = group?.cameras?.find(item => String(item.camera_id) === panel.dataset.readingId);
+    if (!cam) {
+      panel.textContent = "Traffic unavailable";
+      return;
+    }
+    const { lanes, reason } = cameraReading(cam, false, now);
+    if (!lanes) {
+      panel.textContent = "No current traffic estimate";
+      return;
+    }
+    panel.innerHTML = `<span class="camera-clock" data-stamp="${escapeHtml(cam.timestamp)}"></span>
+      ${lanes}${reason ? `<span class="lane-meta">${reason}</span>` : ""}`;
+    updateCameraTimes(view);
   });
   renderTravelAdvisor();
 }

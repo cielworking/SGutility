@@ -3746,6 +3746,62 @@ select.fuel-selector,
   color: var(--muted);
 }
 
+.lane-heading, .lane-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.lane-heading { justify-content: space-between; }
+.lane-meta { color: var(--muted); font-size: 0.82rem; }
+
+.lane-cameras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 10px 32px;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.lane-camera {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  container-type: inline-size;
+}
+
+.lane-row {
+  display: grid;
+  grid-template-columns: 4.5em 1fr auto;
+  gap: 0 6px;
+  align-items: baseline;
+}
+
+.lane-count { text-align: right; }
+.lane-row [data-status="Smooth"] { color: var(--green); }
+.lane-row [data-status="Moderate"], .lane-row [data-status="Queue likely"] { color: var(--amber); }
+.lane-row [data-status="Heavy"] { color: var(--red); }
+.lane-row [data-status="Uncertain"] { color: var(--muted); }
+
+@container (max-width: 16rem) {
+  .lane-row { grid-template-columns: 3.3em 1fr auto; font-size: 0.86rem; }
+}
+
+@container (max-width: 12rem) {
+  .lane-row { grid-template-columns: 1fr; }
+  .lane-count { text-align: left; }
+}
+
+@media (max-width: 680px) {
+  [data-travel-advisor] .travel-advisor-grid:has(.lane-cameras) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
 /* Category Hub Launcher, Travel Advisor, News Grid & Housing Hub */
 .hub-grid {
   display: grid;
@@ -4185,26 +4241,112 @@ select.fuel-selector,
   border-color: #16a34a;
 }
 
-.lane-guide-grid {
+/* Each image and its readings stay together across screen sizes. */
+.camera-views {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 20px 24px;
+  align-items: start;
 }
-
-.lane-guide-item {
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  font-size: 0.88rem;
-  line-height: 1.45;
+.camera-view {
+  min-width: 0;
+  container-type: inline-size;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
 }
-
-.lane-guide-item strong {
+.camera-view h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.camera-view h3 span, .camera-data, .camera-footnote {
+  font: 500 0.82rem/1.45 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.camera-view .checkpoint-camera {
   display: block;
-  margin-bottom: 4px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1920 / 1069;
+  background: var(--surface-subtle);
+}
+.camera-view .checkpoint-camera img { object-fit: contain; }
+.camera-view .checkpoint-camera:disabled { cursor: default; aspect-ratio: auto; height: 72px; }
+.camera-view .checkpoint-camera:disabled img { visibility: hidden; }
+.camera-view .checkpoint-camera .camera-error {
+  display: none;
+  inset: 0;
+  place-items: center;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.camera-view .checkpoint-camera:disabled .camera-error { display: grid; }
+.camera-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 8px 0;
+}
+.camera-photo-time:empty { display: none; }
+.camera-estimates { display: contents; }
+.camera-clock { margin-left: auto; }
+.camera-photo-time:is([hidden], :empty) + .camera-estimates .camera-clock { margin-left: 0; }
+.camera-data .lane-row {
+  width: 100%;
+  grid-template-columns: 26% 1fr auto;
   color: var(--text);
+  font-size: 0.95rem;
+  align-items: center;
+}
+.camera-data .lane-count { font-variant-numeric: tabular-nums; }
+.camera-guide { border-top: 1px solid var(--border); }
+.camera-guide summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand);
+  font-size: 0.88rem;
+  font-weight: 650;
+  list-style: none;
+}
+.camera-guide summary::-webkit-details-marker { display: none; }
+.camera-guide summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 4px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.camera-guide[open] summary::after { transform: rotate(225deg); }
+.camera-guide summary:focus-visible, .camera-view button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.camera-guide p { margin: 0 0 10px; font-size: 0.91rem; line-height: 1.5; }
+.camera-footnote { margin: 8px 0 0; }
+@container (max-width: 16rem) {
+  .camera-data .lane-row { font-size: 0.85rem; grid-template-columns: 3.2em 1fr auto; }
+  .camera-data { font-size: 0.76rem; }
+}
+@container (max-width: 13rem) {
+  .camera-data .lane-row { grid-template-columns: auto 1fr; }
+  .camera-data .lane-count { grid-column: 2; text-align: left; }
+  .camera-clock { margin-left: 0; }
+}
+@media (max-width: 680px) {
+  .camera-views { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #checkpointResult[data-checkpoint-teaser] .section-header { gap: 8px; }
+  #checkpointResult[data-checkpoint-teaser] .section-title h2 { font-size: 1.16rem; }
 }
 
 /* Shared Calculator & Housing Table Styles */

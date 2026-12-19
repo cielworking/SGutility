@@ -165,12 +165,21 @@ def analyzed_frame_label(loc):
 def saved_lanes(group):
     lines = []
     for cam in group.get("cameras", []):
-        stamp = short_clock_sgt(cam.get("timestamp")) or "unknown time"
-        name = html.escape(str(cam.get("camera_id", "")))
-        states = [f"Towards {key[-2:].upper()} {html.escape(str(cam[key + '_status']))}"
-                  for key in ("towards_jb", "towards_sg") if key + "_status" in cam]
-        lines.append(f"Cam {name} · {stamp} SGT · " + " · ".join(states))
-    return "Last recorded<br>" + "<br>".join(lines) if lines else "Traffic readings unavailable"
+        stamp = short_clock_sgt(cam.get("timestamp"))
+        clock = "Time unavailable" if stamp == "recently" else f"{stamp} SGT"
+        label = html.escape(str(cam.get("label") or ""))
+        camera = "Camera " + html.escape(str(cam.get("camera_id", "")))
+        name = f'<strong>{label}</strong> <span class="lane-meta">{camera}</span>' if label else f"<strong>{camera}</strong>"
+        rows = []
+        for key, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
+            if key + "_status" in cam:
+                state = html.escape(str(cam[key + "_status"] or "Uncertain"))
+                rows.append(f'<span class="lane-row"><span>{direction}</span> <strong>{state}</strong></span>')
+        lines.append(f'<span class="lane-camera"><span class="lane-name">{name}</span>'
+                     f'<span class="lane-meta">{clock}</span>{"".join(rows) or "No reading"}</span>')
+    if not lines:
+        return "Traffic readings unavailable"
+    return '<strong>Last recorded traffic</strong><span class="lane-cameras">' + "".join(lines) + "</span>"
 
 
 def render_checkpoint_ai(traffic, location_key):
@@ -334,7 +343,7 @@ def render_travel_briefing(checkpoints, traffic, weather):
             road_detail = f"Towards JB: {html.escape(notice)}. Towards SG: {to_sg} ({sg_st})."
         else:
             road_detail = f"AI estimates <strong>{total} visible vehicles</strong> ({status}) across {html.escape(approach_road)} - {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st})."
-        analyzed = "" if (traffic or {}).get("schema") == 2 else html.escape(analyzed_frame_label(loc_t))
+        analyzed = "" if (traffic or {}).get("schema") == 2 else " " + html.escape(analyzed_frame_label(loc_t)) + "."
         return f"""<article class="cp-briefing-card" data-briefing-card="{loc_key}">
           <h3>{html.escape(title)}</h3>
           <ul class="cp-briefing-list">
@@ -344,7 +353,7 @@ def render_travel_briefing(checkpoints, traffic, weather):
             </li>
             <li class="cp-briefing-row">
               <span class="cp-briefing-label">Expressway &amp; AI Traffic</span>
-              <p class="cp-briefing-val" data-briefing-road="{loc_key}">{road_detail} {analyzed}. Road camera density only, not customs queue. <a href="{html.escape(gmaps_url, quote=True)}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a></p>
+              <p class="cp-briefing-val" data-briefing-road="{loc_key}">{road_detail}{analyzed} Cameras show road traffic only. <a href="{html.escape(gmaps_url, quote=True)}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a></p>
             </li>
             <li class="cp-briefing-row">
               <span class="cp-briefing-label">Rain</span>
@@ -390,24 +399,62 @@ def render_travel_briefing(checkpoints, traffic, weather):
     return f'<div class="cp-briefing-grid">{w_card}{t_card}</div>'
 
 
-def render_travel_teaser_cams(checkpoints, location_key, title, target_ids):
-    cams = [c for c in (checkpoints.get(location_key) or []) if str(c.get("camera_id")) in target_ids]
-    order = {cid: idx for idx, cid in enumerate(target_ids)}
-    cams.sort(key=lambda c: order.get(str(c.get("camera_id")), 99))
-    if not cams:
-        return ""
+CAMERA_GUIDES = {
+    "2701": ("Causeway", "Look towards the far end of the bridge for queues entering JB."),
+    "2702": ("Woodlands BKE", "The right ramp leads to JB. The lanes on the left lead to the BKE."),
+    "2704": ("BKE approach", "Check for queues before the exit to Woodlands Checkpoint."),
+    "4703": ("Second Link", "Traffic on the upper right heads to Singapore. Cones may mark extra lanes into Singapore."),
+    "4713": ("Johor approach", "The right ramp leads to JB. The left ramp leads to the AYE."),
+    "4712": ("AYE approach", "Check the approach to Tuas Checkpoint from the AYE."),
+}
+CHECKPOINT_VIEWS = {"woodlands": ("2701", "2702", "2704"), "tuas": ("4703", "4713", "4712")}
+
+
+def camera_views(checkpoints, key, traffic, *, preview=False):
+    # Keep each slot in the page even when one of the two feeds is missing.
+    images = {str(c["camera_id"]): c for c in checkpoints.get(key, [])}
+    readings = {str(c["camera_id"]): c for c in ((traffic or {}).get(key) or {}).get("cameras", [])}
+    ids = CHECKPOINT_VIEWS[key]
     cards = []
-    for idx, cam in enumerate(cams):
-        cid = html.escape(str(cam.get("camera_id", "")))
-        img = html.escape(str(cam.get("image", "")), quote=True)
-        ts = html.escape(timestamp(cam.get("timestamp")))
-        fetch_attr = ' fetchpriority="high"' if (location_key == "woodlands" and idx == 0) else ""
-        cards.append(
-            f'<button class="checkpoint-camera" type="button" onclick="openImageModal(\'{img}\', \'{html.escape(title)} - Camera {cid}\')">'
-            f'<img src="{img}" alt="{html.escape(title)} traffic camera {cid}" width="1920" height="1069"{fetch_attr} decoding="async">'
-            f'<span>Camera {cid} · Image: {ts}</span></button>'
-        )
-    return "".join(cards)
+    for cid in ids[:2] if preview else ids:
+        label, guide = CAMERA_GUIDES[cid]
+        photo = images.get(cid, {})
+        src = html.escape(photo.get("image") or "", quote=True)
+        stamp = html.escape(photo.get("timestamp") or "", quote=True)
+        url = f'src="{src}"' if src else ""
+        clock = timestamp(photo.get("timestamp")) if stamp else "Unavailable"
+        caption = f"{key.title()} Checkpoint - Camera {cid}"
+        priority = 'fetchpriority="high"' if cid == ids[0] and (not preview or key == "woodlands") else 'loading="lazy"'
+        estimates = ""
+        if cid in ids[:2]:
+            cam = readings.get(cid, {})
+            rows = []
+            for d, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
+                if d + "_status" in cam:
+                    state = html.escape(str(cam[d + "_status"] or "Uncertain"))
+                    rows.append(f'<span class="lane-row"><span>{direction}</span> <strong>{state}</strong></span>')
+            saved = "Traffic unavailable"
+            if rows and cam.get("timestamp"):
+                saved = f'Last recorded {timestamp(cam["timestamp"])}'
+            estimates = (
+                f'<div class="camera-estimates" data-checkpoint-ai="{key}" data-reading-id="{cid}">'
+                f'<span class="camera-clock">{saved}</span>{"".join(rows)}</div>'
+            )
+        cards.append(f"""<article class="camera-view">
+  <h3>{label} <span>Camera {cid}</span></h3>
+  <button class="checkpoint-camera" type="button" data-camera-id="{cid}" aria-label="Enlarge {label} camera {cid}"
+          onclick="openImageModal(this.querySelector('img').src, '{caption}', this)"{"" if src else " disabled"}>
+    <img {url} alt="{label} traffic" width="1920" height="1069" data-timestamp="{stamp}" {priority} decoding="async">
+    <span class="camera-error">Photo unavailable</span>
+  </button>
+  <div class="camera-data">
+    <span class="camera-photo-time">Photo {clock}</span>
+{estimates}
+  </div>
+  <details class="camera-guide"><summary>Lane guide</summary><p>{guide}</p></details>
+</article>""")
+    return ('<div class="camera-views">' + "\n".join(cards) + '</div>'
+            '<p class="camera-footnote">Only visible vehicles are counted. Times in SGT.</p>')
 
 
 def render_travel_advisor(traffic, weather=None):
@@ -1039,47 +1086,8 @@ def render_visit_events(events):
 
 
 def render_checkpoint(data, location_key, title, source_url=None, traffic=None):
-    cameras = data.get(location_key, [])[:4]
-    if cameras:
-        cards = []
-        fallback = []
-        for index, camera in enumerate(cameras):
-            camera_id = html.escape(str(camera.get("camera_id", "")))
-            image_url = html.escape(str(camera.get("image", "")), quote=True)
-            caption = html.escape(f"{title} - Camera {camera_id}", quote=True)
-            stamp = html.escape(str(camera.get("timestamp", "")), quote=True)
-            priority = ' fetchpriority="high"' if index == 0 else ' loading="lazy"'
-            cards.append(
-                f"""<button class="checkpoint-camera" type="button" data-camera-id="{camera_id}"
-                           onclick="openImageModal('{image_url}', '{caption}', this)"
-                           aria-label="Enlarge {html.escape(title)} traffic camera {camera_id}">
-                    <img src="{image_url}" data-src="{image_url}" alt="{html.escape(title)} traffic camera {camera_id}" width="1920" height="1069" data-timestamp="{stamp}"{priority} decoding="async">
-                    <span>Camera {camera_id}</span>
-                  </button>"""
-            )
-            fallback.append(
-                f"""<button class="checkpoint-camera" type="button">
-                    <img src="{image_url}" alt="{html.escape(title)} traffic camera {camera_id}" width="1920" height="1069">
-                    <span>Camera {camera_id}</span>
-                  </button>"""
-            )
-        content = (
-            f'<div class="checkpoint-grid checkpoint-live">{"".join(cards)}</div>'
-            f'<noscript><style>.checkpoint-live{{display:none}}</style>'
-            f'<div class="checkpoint-grid">{"".join(fallback)}</div></noscript>'
-        )
-    else:
-        content = '<p class="checkpoint-empty">No camera images are currently available.</p>'
-
     href = source_url or data.get("source_url") or "https://datamall.lta.gov.sg/content/datamall/en.html"
-    ai_panel = render_checkpoint_ai(traffic, location_key)
-    return freshness_chip(data.get("last_updated"), href) + ai_panel + f"""<div class="checkpoint-layout single-location">
-      <div class="checkpoint-group">
-        <h3>{html.escape(title)}</h3>
-        {content}
-      </div>
-    </div>
-    <div class="note">Source: {html.escape(data.get("source_name", "LTA / data.gov.sg"))}. Last updated: {timestamp(data.get("last_updated"))}.</div>"""
+    return freshness_chip(data.get("last_updated"), href) + camera_views(data, location_key, traffic)
 
 
 def render_petrol(prices):
@@ -1429,11 +1437,9 @@ def main():
     weather_path = DATA / "weather.json"
     weather = json.loads(weather_path.read_text(encoding="utf-8")) if weather_path.exists() else {}
     if traffic:
-        replace_static_block("travel.html", "AI-WOODLANDS", render_checkpoint_ai(traffic, "woodlands"))
-        replace_static_block("travel.html", "AI-TUAS", render_checkpoint_ai(traffic, "tuas"))
         replace_static_block("travel.html", "TRAVEL-ADVISOR", render_travel_advisor(traffic, weather=weather))
-    replace_static_block("travel.html", "TRAVEL-WOODLANDS-CAMS", render_travel_teaser_cams(checkpoints, "woodlands", "Woodlands Checkpoint", ["2701", "2702"]))
-    replace_static_block("travel.html", "TRAVEL-TUAS-CAMS", render_travel_teaser_cams(checkpoints, "tuas", "Tuas Checkpoint", ["4703", "4713"]))
+    replace_static_block("travel.html", "TRAVEL-WOODLANDS-CAMS", camera_views(checkpoints, "woodlands", traffic, preview=True))
+    replace_static_block("travel.html", "TRAVEL-TUAS-CAMS", camera_views(checkpoints, "tuas", traffic, preview=True))
     replace_static_block("singapore-petrol-prices.html", "PETROL", render_petrol(petrol))
     replace_static_block("latest-coe-prices.html", "COE", render_coe(coe))
     replace_static_block("bto-launches.html", "BTO", render_bto(bto))
