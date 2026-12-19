@@ -93,6 +93,7 @@ function hasElement(id) {
   return Boolean(document.getElementById(id));
 }
 
+let laneExpiry;
 let latestAiRefresh = 0;
 
 async function refreshCheckpointAi(force = false) {
@@ -107,23 +108,28 @@ async function refreshCheckpointAi(force = false) {
   const gh = published.value;
   const api = live.value;
   const latestFrame = data => Math.max(0, ...["woodlands", "tuas"].flatMap(key =>
-    (data?.[key]?.cameras || []).map(cam => Date.parse(cam.timestamp) || 0)));
-  const feeds = [gh, api].filter(data => ["woodlands", "tuas"].every(key => {
-    const group = data?.[key];
-    return group?.status !== "Unavailable" && Array.isArray(group?.cameras) &&
-      group.cameras.some(cam => !cam?.error && Date.parse(cam?.timestamp));
-  }));
+    data[key].cameras.map(cam => Date.parse(cam.timestamp) || 0)));
+  const feeds = [api, gh].filter(data => data?.schema === 2 &&
+    ["woodlands", "tuas"].every(key => Array.isArray(data[key]?.cameras)));
   if (!feeds.length) {
-    if (!checkpointTraffic?.woodlands && (gh?.woodlands || api?.woodlands)) {
-      document.querySelectorAll("[data-checkpoint-ai], [data-travel-advisor], [data-briefing-road]").forEach(panel => {
-        panel.hidden = false;
-        panel.textContent = "Traffic counts unavailable";
-      });
-    }
-    renderTravelAdvisor();
+    checkpointTraffic = {};
+    document.querySelectorAll("[data-checkpoint-ai], [data-travel-advisor], [data-briefing-road]").forEach(panel => {
+      panel.hidden = false;
+      panel.textContent = "Traffic readings unavailable";
+    });
+    renderGlance();
     return;
   }
   checkpointTraffic = feeds.reduce((best, feed) => latestFrame(feed) > latestFrame(best) ? feed : best);
+  clearTimeout(laneExpiry);
+  const now = Date.now();
+  const remaining = ["woodlands", "tuas"].flatMap(key => checkpointTraffic[key].cameras)
+    .map(cam => Date.parse(cam.timestamp) + 1800000 - now).filter(ms => ms > 0 && ms <= 1800000);
+  if (remaining.length) laneExpiry = setTimeout(() => {
+    renderCheckpointAi();
+    renderGlance();
+    void refreshCheckpointAi();
+  }, Math.min(...remaining) + 1);
   renderCheckpointAi();
   renderGlance();
 }
@@ -1624,6 +1630,10 @@ function updateTravelBriefing(force = false) {
 
     const loc = checkpointTraffic?.[key];
     const roadEl = document.querySelector(`[data-briefing-road="${key}"]`);
+    if (roadEl && loc && checkpointTraffic.schema === 2) {
+      roadEl.innerHTML = laneReadings(loc, true) + `<br><a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
+      return;
+    }
     if (roadEl && loc) {
       const total = Number(loc.total_vehicles || 0);
       const notice = outboundCountNotice(loc, key);
@@ -1779,6 +1789,26 @@ function travelAdvisorFreshness(w, t, now) {
   return { expires };
 }
 
+function laneReadings(group, compact = false) {
+  return group.cameras.map(cam => {
+    const time = /(?:Z|[+-]\d{2}:\d{2})$/.test(cam.timestamp) ? Date.parse(cam.timestamp) : NaN;
+    const age = Date.now() - time;
+    const fresh = age >= 0 && age < MAX_ADVISOR_FRAME_AGE_MS;
+    const lanes = ["towards_jb", "towards_sg"].filter(d => d + "_status" in cam).map(d => {
+      const state = cam[d + "_status"];
+      const known = fresh && ["Smooth", "Moderate", "Heavy"].includes(state) &&
+        Number.isSafeInteger(cam[d]) && cam[d] >= 0;
+      const text = known ? state + (compact ? "" : " (" + cam[d] + " detected)") :
+        fresh && state === "Queue likely" ? "Queue likely" : "Uncertain";
+      return (d === "towards_jb" ? "Towards JB " : "Towards SG ") + text;
+    });
+    const clock = fresh ? shortClockSgt(cam.timestamp) + " SGT" : "out of date";
+    const name = escapeHtml(cam.label || "Cam") + " " + escapeHtml(String(cam.camera_id));
+    const reason = ["glare", "contraflow"].includes(cam.count_quality) ? " · " + cam.count_quality : "";
+    return `<span><strong>${name}</strong> · ${clock}${reason}<br>${lanes.join(" · ") || "Uncertain"}</span>`;
+  }).join("<br>") || "Traffic readings unavailable";
+}
+
 function renderTravelAdvisor() {
   updateTravelBriefing();
   const advisor = document.querySelector("[data-travel-advisor]");
@@ -1787,6 +1817,15 @@ function renderTravelAdvisor() {
   const t = checkpointTraffic.tuas;
   if (!w || !t) return;
 
+  if (checkpointTraffic.schema === 2) {
+    advisor.innerHTML = '<strong>Checkpoint traffic by camera</strong><div class="travel-advisor-grid">' +
+      [["woodlands", w, "Woodlands"], ["tuas", t, "Tuas"]].map(([key, group, title]) =>
+        `<div class="travel-route-box"><strong>${title}</strong><div>${laneReadings(group)}</div>
+         <span data-advisor-weather="${key}">${advisorWeatherLine(key, "")}</span>
+         <a class="detail-link" href="/${key}-checkpoint.html">All ${title} cameras →</a></div>`
+      ).join("") + '</div><p class="ai-traffic-disclaimer">Visible traffic only. Dense queues can hide vehicles. Camera counts do not measure crossing time.</p>';
+    return;
+  }
   const wJb = Number(w.towards_jb || 0);
   const tJb = Number(t.towards_jb || 0);
   const wNotice = outboundCountNotice(w, "woodlands");
@@ -1884,6 +1923,11 @@ function renderCheckpointAi() {
     const loc = checkpointTraffic?.[key];
     if (!loc) return;
     panel.hidden = false;
+    if (checkpointTraffic.schema === 2) {
+      panel.innerHTML = '<strong>Traffic by camera</strong><div>' + laneReadings(loc) +
+        '</div><p class="ai-traffic-disclaimer">Visible vehicles only. Dense queues can hide vehicles. Counts are hidden when uncertain.</p>';
+      return;
+    }
     const notice = outboundCountNotice(loc, key);
     const status = notice ? "Partial reading" : String(loc.status || "Unknown");
     const hideTotal = notice || key === "woodlands";
@@ -1929,8 +1973,12 @@ function renderGlance() {
   const tLabel = outboundCountNotice(tLoc, "tuas") && tLoc ? "Tuas outbound count unavailable" : tuas
     ? (tLoc?.status ? `${tuas} cams · ${tLoc.status}` : `${tuas} cams live`)
     : (tLoc?.status ? `${tLoc.status} (${Number(tLoc.total_vehicles || 0)} vehicles)` : "Check live");
-  setGlance("woodlands", wLabel);
-  setGlance("tuas", tLabel);
+  const outbound = loc => loc.cameras.map(cam => {
+    const age = Date.now() - Date.parse(cam.timestamp);
+    return cam.camera_id + " JB " + (age >= 0 && age < MAX_ADVISOR_FRAME_AGE_MS ? cam.towards_jb_status : "Uncertain");
+  }).join(" · ") || "Check cameras";
+  setGlance("woodlands", checkpointTraffic?.schema === 2 ? outbound(wLoc) : wLabel);
+  setGlance("tuas", checkpointTraffic?.schema === 2 ? outbound(tLoc) : tLabel);
 
   const ron95 = (petrolPrices.brands || []).map(brand => {
     const match = String(brand.ron95 || "").match(/(\d+\.\d+)/);

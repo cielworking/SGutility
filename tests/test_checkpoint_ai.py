@@ -30,8 +30,8 @@ class CheckpointAiTests(unittest.TestCase):
 
     def test_direction_zones_for_woodlands_2701(self):
         mod = load_analyzer()
-        # Upper-left Johor-bound carriageway (above central concrete median: e.g. lorry at (1000,690), car at (1260,595))
-        self.assertEqual(mod.classify_direction("2701", 1000, 690, 1920, 1069), "towards_jb")
+        # Upper-left Johor-bound carriageway (above central concrete median: e.g. lorry at (1000,735), car at (1260,595))
+        self.assertEqual(mod.classify_direction("2701", 1000, 735, 1920, 1069), "towards_jb")
         self.assertEqual(mod.classify_direction("2701", 1260, 595, 1920, 1069), "towards_jb")
         # Lower-right Woodlands-bound carriageway & bike lane (between central median and KTM railway fence)
         self.assertEqual(mod.classify_direction("2701", 1240, 660, 1920, 1069), "towards_sg")
@@ -63,41 +63,31 @@ class CheckpointAiTests(unittest.TestCase):
     def test_direction_zones_for_tuas_4703(self):
         mod = load_analyzer()
         # 4703 covers towards_sg (upper-right carriageway) and towards_jb (lower curved viaduct & bike ramp); sea is ignored
-        self.assertEqual(mod.classify_direction("4703", 1250, 220, 1920, 1069, "2026-11-23T14:00:00+08:00"), "towards_sg")
+        self.assertEqual(mod.classify_direction("4703", 1250, 315, 1920, 1069, "2026-11-23T14:00:00+08:00"), "towards_sg")
         self.assertEqual(mod.classify_direction("4703", 820, 450, 1920, 1069, "2026-11-23T14:00:00+08:00"), "towards_jb")
         self.assertEqual(mod.classify_direction("4703", 200, 400, 1920, 1069, "2026-11-23T14:00:00+08:00"), "ignored")
-        # During Sunday night contraflow, middle viaduct lanes belong to towards_sg
-        self.assertEqual(mod.classify_direction("4703", 1100, 380, 1920, 1069, "2026-11-22T22:31:00+08:00"), "towards_sg")
+        # Withhold ambiguous contraflow traffic
+        self.assertEqual(mod.classify_direction("4703", 1100, 380, 1920, 1069, "2026-11-22T22:31:00+08:00"), "ignored")
 
     def test_direction_zones_for_tuas_4713(self):
         mod = load_analyzer()
         # 4713 right-hand JOHOR queue + bottom bike lane are towards_jb; left AYE & concrete median barrier are ignored
         self.assertEqual(mod.classify_direction("4713", 1450, 350, 1920, 1069), "towards_jb")
-        self.assertEqual(mod.classify_direction("4713", 600, 840, 1920, 1069), "towards_jb")
+        self.assertEqual(mod.classify_direction("4713", 600, 880, 1920, 1069), "towards_jb")
         self.assertEqual(mod.classify_direction("4713", 600, 420, 1920, 1069), "ignored")
         self.assertEqual(mod.classify_direction("4713", 1540, 700, 1920, 1069), "ignored")
 
-    def test_worker_and_python_polygons_stay_in_sync(self):
-        import re
-
+    def test_only_python_owns_lane_masks(self):
         mod = load_analyzer()
-        worker_src = (ROOT / "workers" / "sgalerts-ai.js").read_text(encoding="utf-8")
-        m = re.search(r"const CAMERA_ZONES = (\{.*?\n\});", worker_src, re.S)
-        self.assertIsNotNone(m, "CAMERA_ZONES block missing in workers/sgalerts-ai.js")
-        js_obj = re.sub(r"//[^\n]*", "", m.group(1))
-        js_obj = re.sub(r"(\b[a-zA-Z_][a-zA-Z0-9_]*\b)\s*:", r'"\1":', js_obj)
-        js_obj = re.sub(r",\s*([}\]])", r"\1", js_obj)
-        worker_zones = json.loads(js_obj)
-
-        for cid in ("2701", "2702", "4703", "4713"):
-            py_cfg = mod.CAMERA_ZONES[cid]
-            js_cfg = worker_zones[cid]
-            for key in ("zones", "contraflow_zones"):
-                if key in py_cfg:
-                    self.assertIn(key, js_cfg, f"{cid}.{key} missing in worker")
-                    for direction, poly in py_cfg[key].items():
-                        expected = [[x, y] for x, y in poly]
-                        self.assertEqual(js_cfg[key][direction], expected, f"Polygon drift in {cid}.{key}.{direction}")
+        worker = (ROOT / "workers" / "sgalerts-ai.js").read_text()
+        self.assertNotIn("CAMERA_ZONES", worker)
+        self.assertNotIn("env.AI.run", worker)
+        self.assertEqual(set(mod.LANES), {"2701", "2702", "4703", "4713"})
+        for cfg in mod.LANES.values():
+            for parts in cfg["lanes"].values():
+                for poly in parts:
+                    self.assertGreaterEqual(len(poly), 3)
+                    self.assertTrue(all(0 <= x <= 768 and 0 <= y <= 432 for x, y in poly))
 
     def test_hourly_averages_grouping(self):
         mod = load_analyzer()
@@ -215,6 +205,18 @@ class CheckpointAiTests(unittest.TestCase):
             self.assertIn(loc, data)
             with self.subTest(location=loc):
                 group = data[loc]
+                if group.get("schema") == 2:
+                    for item in [group, *group["cameras"]]:
+                        for d in ("towards_jb", "towards_sg"):
+                            if d not in item:
+                                continue
+                            if item[d + "_status"] in ("Uncertain", "Queue likely"):
+                                for field in (d, "counts", "total_vehicles"):
+                                    self.assertIsNone(item[field])
+                            else:
+                                self.assertIs(type(item[d]), int)
+                                self.assertGreaterEqual(item[d], 0)
+                    continue
                 if group["status"] == "Unavailable":
                     for field in ("total_vehicles", "weighted_load", "towards_jb", "towards_sg", "counts"):
                         self.assertIsNone(group[field], field)

@@ -162,10 +162,23 @@ def analyzed_frame_label(loc):
     return "Frames captured: " + " · ".join(f"Cam {cam} {label}" for cam, _, label in frames)
 
 
+def saved_lanes(group):
+    lines = []
+    for cam in group.get("cameras", []):
+        stamp = short_clock_sgt(cam.get("timestamp")) or "unknown time"
+        name = html.escape(str(cam.get("camera_id", "")))
+        states = [f"Towards {key[-2:].upper()} {html.escape(str(cam[key + '_status']))}"
+                  for key in ("towards_jb", "towards_sg") if key + "_status" in cam]
+        lines.append(f"Cam {name} · {stamp} SGT · " + " · ".join(states))
+    return "Last recorded<br>" + "<br>".join(lines) if lines else "Traffic readings unavailable"
+
+
 def render_checkpoint_ai(traffic, location_key):
     if not traffic or location_key not in traffic:
         return ""
     loc = traffic.get(location_key) or {}
+    if traffic.get("schema") == 2:
+        return f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">{saved_lanes(loc)}</div>'
     if loc.get("status") == "Unavailable" or not loc.get("cameras"):
         return f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">Traffic counts unavailable</div>'
     notice = outbound_count_notice(loc, location_key)
@@ -311,7 +324,9 @@ def render_travel_briefing(checkpoints, traffic, weather):
         psi_str = f"{psi_val} ({psi_band(psi_val)})" if isinstance(psi_val, (int, float)) else "—"
         pm25_str = f"{pm25_val} µg/m³ ({pm25_band(pm25_val)})" if isinstance(pm25_val, (int, float)) else "—"
 
-        if not loc_t.get("cameras") or loc_t.get("status") == "Unavailable":
+        if (traffic or {}).get("schema") == 2:
+            road_detail = saved_lanes(loc_t)
+        elif not loc_t.get("cameras") or loc_t.get("status") == "Unavailable":
             road_detail = "Traffic counts unavailable."
         elif loc_key == "woodlands":
             road_detail = f"Towards JB: {to_jb} ({jb_st}). Towards SG: {html.escape(woodlands_inbound_text(loc_t))}."
@@ -319,7 +334,7 @@ def render_travel_briefing(checkpoints, traffic, weather):
             road_detail = f"Towards JB: {html.escape(notice)}. Towards SG: {to_sg} ({sg_st})."
         else:
             road_detail = f"AI estimates <strong>{total} visible vehicles</strong> ({status}) across {html.escape(approach_road)} - {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st})."
-        analyzed = html.escape(analyzed_frame_label(loc_t))
+        analyzed = "" if (traffic or {}).get("schema") == 2 else html.escape(analyzed_frame_label(loc_t))
         return f"""<article class="cp-briefing-card" data-briefing-card="{loc_key}">
           <h3>{html.escape(title)}</h3>
           <ul class="cp-briefing-list">
@@ -400,6 +415,8 @@ def render_travel_advisor(traffic, weather=None):
         return '<p class="loading-state">Comparing Woodlands &amp; Tuas traffic…</p>'
     w = traffic["woodlands"]
     t = traffic["tuas"]
+    if traffic.get("schema") == 2:
+        return f'<strong>Woodlands</strong><br>{saved_lanes(w)}<br><strong>Tuas</strong><br>{saved_lanes(t)}'
     if any(not loc.get("cameras") or loc.get("status") == "Unavailable" for loc in (w, t)):
         return '<p class="loading-state">Traffic counts unavailable. No crossing recommendation.</p>'
     w_notice = outbound_count_notice(w, "woodlands")
@@ -801,6 +818,9 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
     w_summary = html.escape(outbound_count_notice(w, "woodlands") or f"{w_status} ({w_jb} towards JB)")
     t_summary = html.escape(outbound_count_notice(t, "tuas") or f"{t_status} ({t_jb} towards JB)")
 
+    if (traffic or {}).get("schema") == 2:
+        w_summary = t_summary = "View traffic by camera"
+
     # Cheapest petrol 95 & 92 & diesel
     cheapest_95 = None
     cheapest_95_brand = ""
@@ -960,6 +980,8 @@ def render_visit_live(weather, quick, currency, traffic):
     tuas = (traffic or {}).get("tuas") or {}
     t_status = html.escape(outbound_count_notice(tuas, "tuas") or str(tuas.get("status") or "Live"))
 
+    if (traffic or {}).get("schema") == 2:
+        w_status = t_status = "View cameras"
     updated = html.escape(updated_label((currency or {}).get("last_updated") or (quick or {}).get("last_updated")))
     return f"""<div class="live-visit-strip">
   <div class="live-visit-chip"><span class="live-dot"></span><strong>Live SG Conditions</strong><span>{updated}</span></div>

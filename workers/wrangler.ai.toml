@@ -1,0 +1,8 @@
+name = "sgalerts-ai"
+main = "sgalerts-ai.js"
+compatibility_date = "2025-03-01"
+workers_dev = false
+routes = [{ pattern = "sgalerts.com/api/checkpoint-ai*", zone_name = "sgalerts.com" }]
+
+[triggers]
+crons = ["*/15 * * * *"]

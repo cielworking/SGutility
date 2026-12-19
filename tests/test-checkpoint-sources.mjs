@@ -35,13 +35,13 @@ assert.equal((await run("/cameras")).status, 502);
 const js = fs.readFileSync("script.js", "utf8");
 const valid = { cameras: [{ timestamp: payload.items[0].timestamp }] };
 const ctx = vm.createContext({
-  document: { querySelector: () => null }, window: {}, AbortSignal, console,
+  document: { querySelector: () => null }, window: {}, clearTimeout, AbortSignal, console,
   renderSummary() {}, renderGlance() {}, renderCheckpointAi() {}, renderCheckpoints() {}, updateTravelBriefing() {},
   checkpointData: {}, checkpointTraffic: null,
   fetch: async url => Response.json(url.endsWith("/cameras") ? payload :
-    url.endsWith(".json") ? { ...empty, woodlands: valid } : { woodlands: valid, tuas: valid })
+    url.endsWith(".json") ? { ...empty, woodlands: valid } : { schema: 2, woodlands: valid, tuas: valid })
 });
-vm.runInContext(js.slice(js.indexOf("let latestAiRefresh"), js.indexOf("\n}", js.indexOf("async function refreshCheckpointData")) + 2), ctx);
+vm.runInContext(js.slice(js.indexOf("let laneExpiry"), js.indexOf("\n}", js.indexOf("async function refreshCheckpointData")) + 2), ctx);
 await ctx.refreshCheckpointAi();
 assert.equal(ctx.checkpointTraffic.tuas.cameras.length, 1);
 await ctx.refreshCheckpointData();
@@ -53,7 +53,7 @@ ctx.window.__checkpointImages = Promise.resolve(null);
 ctx.fetch = async url => {
   if (url.includes("api.data.gov.sg")) return Response.json({ items: [{ cameras: [newer] }] });
   if (url === "./data/checkpoints.json") return Response.json({ tuas: payload.items[0].cameras.slice(3) });
-  return Response.json({ woodlands: valid, tuas: valid });
+  return Response.json({ schema: 2, woodlands: valid, tuas: valid });
 };
 await ctx.refreshCheckpointData();
 assert.equal(ctx.checkpointData.woodlands[0].image, newer.image);

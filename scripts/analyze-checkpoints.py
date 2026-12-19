@@ -10,6 +10,7 @@ import argparse
 import io
 import json
 import os
+import re
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -32,56 +33,30 @@ DASHBOARD_CAMERA_IDS = {
     "tuas": ["4703", "4713"],
 }
 
-# Direction polygons in 1920x1069 camera pixel space for the 2 dashboard cameras per checkpoint.
+# Direction polygons in 768x432 camera pixel space for the 2 dashboard cameras per checkpoint.
 # Detections outside all road polygons (trees, sea reflections, distant buildings) are ignored.
-CAMERA_ZONES = {
-    "2701": {
-        "name": "Woodlands Causeway",
-        "zones": {
-            # Upper-left carriageway above the Causeway central concrete median: outbound traffic heading UP-RIGHT to Johor Bahru
-            "towards_jb": [(230, 955), (1920, 155), (1920, 245), (470, 1069)],
-            # Lower-right carriageway & motorcycle lane between central median and KTM railway fence: inbound DOWN-LEFT to Woodlands (SG)
-            "towards_sg": [(470, 1069), (1920, 245), (1920, 385), (735, 1069)],
-        },
-    },
-    "2702": {
-        "name": "Woodlands Checkpoint / BKE",
-        "zones": {
-            # Upper outbound BKE queue + dedicated CAUSEWAY approach ramp + right-hand elevated motorcycle flyover
-            "towards_jb": [(440, 0), (560, 0), (660, 260), (1920, 400), (1920, 1069), (1230, 1069), (1060, 780), (820, 550), (520, 330), (440, 180)],
-            # Left BKE carriageway exiting Woodlands Checkpoint into Singapore (stops above BKE City gantry sign at y=860)
-            "towards_sg": [(300, 0), (425, 0), (470, 350), (520, 860), (310, 860)],
-        },
-    },
-    "4703": {
-        "name": "Tuas Second Link",
-        "zones": {
-            # Above/right of central divider: traffic heading into Singapore
-            "towards_sg": [(185, 0), (1200, 0), (1920, 320), (1920, 650), (1320, 420), (700, 175)],
-            # Lower/left viaduct & curved ramp (hugging deck, excluding sea/piers): bikes & vehicles towards JB
-            "towards_jb": [(0, 0), (185, 0), (700, 175), (1320, 420), (1760, 580), (1720, 880), (1160, 950), (750, 920), (200, 1040), (0, 1040), (0, 680), (650, 480), (680, 350), (0, 130)],
-        },
-        # Weekday morning & coned contraflow: orange cones split the viaduct so outer/middle lanes carry JB->SG traffic
-        "contraflow_zones": {
-            "towards_sg": [(185, 0), (1920, 0), (1920, 860), (1760, 840), (1560, 745), (1320, 565), (1020, 415), (720, 285), (460, 185), (185, 65)],
-            "towards_jb": [(0, 0), (185, 0), (185, 65), (460, 185), (720, 285), (1020, 415), (1320, 565), (1560, 745), (1760, 840), (1720, 880), (1160, 950), (750, 920), (200, 1040), (0, 1040), (0, 680), (650, 480), (680, 350), (0, 130)],
-        },
-    },
-    "4713": {
-        "name": "Tuas Checkpoint (Outbound to Johor)",
-        "zones": {
-            # Right-hand viaduct heading towards Johor + bottom horizontal motorcycle approach lane (excludes median barrier blocks)
-            "towards_jb": [(1180, 20), (1860, 20), (1920, 480), (1920, 910), (0, 910), (0, 770), (1640, 770), (1640, 650), (1380, 620), (1200, 560)],
-        },
-    },
-    "4712": {
-        "name": "AYE / Tuas Checkpoint",
-        "zones": {
-            "towards_jb": [(250, 0), (720, 0), (1100, 1069), (240, 1069)],
-            "towards_sg": [(720, 0), (1920, 0), (1920, 1069), (1100, 1069)],
-        },
-    },
-}
+LANES = json.loads(Path(__file__).with_name("checkpoint-lanes.json").read_text())
+LABELS = {"2701": "Causeway", "2702": "Woodlands BKE", "4703": "Second Link", "4713": "Johor approach"}
+FRAME_LIMIT = 30 * 60
+
+
+def frame_time(stamp):
+    dt = datetime.fromisoformat(stamp)
+    if dt.tzinfo is None:
+        raise ValueError("Frame has no timezone")
+    return dt.astimezone(SGT)
+
+
+def fresh(stamp):
+    try:
+        age = (datetime.now(SGT) - frame_time(stamp)).total_seconds()
+        return 0 <= age < FRAME_LIMIT
+    except (ValueError, TypeError, OverflowError):
+        return False
+
+
+def is_night(stamp):
+    return not 7 <= frame_time(stamp).hour < 19
 
 
 def point_in_polygon(x: float, y: float, polygon: list[tuple[int, int]]) -> bool:
@@ -228,19 +203,14 @@ def classify_direction(
     iso_ts: str | None = None,
     contraflow_active: bool | None = None,
 ) -> str:
-    # Normalize coordinates to 1920x1069 reference frame
-    nx = cx * (1920.0 / max(1, width))
-    ny = cy * (1069.0 / max(1, height))
-    cam_cfg = CAMERA_ZONES.get(str(camera_id))
-    if not cam_cfg:
-        return "other"
-    use_contraflow = (
-        ("contraflow_zones" in cam_cfg)
-        and (contraflow_active if contraflow_active is not None else is_tuas_contraflow(iso_ts))
-    )
-    zones = cam_cfg["contraflow_zones"] if use_contraflow else cam_cfg["zones"]
-    for direction, poly in zones.items():
-        if point_in_polygon(nx, ny, poly):
+    if camera_id == "4703" and (contraflow_active if contraflow_active is not None else iso_ts and is_tuas_contraflow(iso_ts)):
+        return "ignored"
+    x, y = cx * 768 / width, cy * 432 / height
+    config = LANES.get(camera_id)
+    if not config or any(l <= x <= r and t <= y <= b for l, t, r, b in config["exclude"]):
+        return "ignored"
+    for direction, polygons in config["lanes"].items():
+        if any(point_in_polygon(x, y, poly) for poly in polygons):
             return direction
     return "ignored"
 
@@ -251,45 +221,6 @@ def load_level(weighted_score: float, smooth_max: float = 25.0, moderate_max: fl
     if weighted_score <= moderate_max:
         return "Moderate"
     return "Heavy"
-
-
-# Per-camera road-focused SAHI zoom tiles in 1920x1069 reference coordinates.
-# Concentrates inference resolution on distant Causeway/viaduct decks & motorcycle lanes
-# instead of wasting compute on sky, sea, and buildings.
-CAMERA_TILES = {
-    "2701": [
-        (1220, 200, 1920, 520),   # Far Causeway deck (small distant cars & buses)
-        (920, 360, 1620, 740),    # Mid-far Causeway deck & inbound motorcycle lane
-        (560, 520, 1320, 960),    # Mid Causeway deck & water-pipe motorcycle lane
-        (260, 680, 1080, 1069),   # Near Causeway deck (both directions)
-    ],
-    "2702": [
-        (300, 0, 1060, 520),      # Distant BKE / Woodlands Checkpoint lanes
-        (300, 260, 1260, 860),    # Mid BKE both directions
-        (860, 340, 1920, 1069),   # Right outbound queues towards Woodlands
-        (1150, 420, 1880, 1040),  # Tight zoom on elevated motorcycle flyover
-        (280, 520, 1260, 1069),   # Lower inbound & outbound lanes
-    ],
-    "4703": [
-        (100, 0, 1020, 420),      # Far Tuas Second Link viaduct
-        (560, 120, 1520, 680),    # Mid viaduct both directions & contraflow zone
-        (1160, 220, 1920, 840),   # Right viaduct towards SG / contraflow
-        (0, 360, 960, 1040),      # Lower-left curved motorcycle & car ramp
-        (740, 480, 1780, 1040),   # Lower-mid viaduct ramp towards JB
-    ],
-    "4713": [
-        (1160, 10, 1880, 520),    # Far JOHOR viaduct top
-        (1180, 320, 1920, 920),   # Mid JOHOR viaduct merge
-        (0, 620, 800, 960),       # Bottom horizontal motorcycle approach (left)
-        (600, 620, 1440, 960),    # Bottom horizontal motorcycle approach (mid-right)
-    ],
-    "4712": [
-        (240, 0, 1120, 580),      # Distant AYE towards Tuas
-        (240, 460, 1180, 1069),   # Near AYE towards Tuas
-        (720, 0, 1920, 600),      # Distant AYE towards SG
-        (900, 460, 1920, 1069),   # Near AYE towards SG
-    ],
-}
 
 
 def ensure_model() -> Path:
@@ -311,9 +242,9 @@ def build_camera_tiles(camera_id: str | None, width: int, height: int) -> list[t
     regions: list[tuple[int, int, int, int]] = [(0, 0, width, height)]
     if width < 640 or height < 640:
         return regions
-    preset = CAMERA_TILES.get(str(camera_id or ""))
+    preset = LANES.get(camera_id, {}).get("tiles")
     if preset:
-        sx, sy = width / 1920.0, height / 1069.0
+        sx, sy = width / 768.0, height / 432.0
         for x1, y1, x2, y2 in preset:
             rx1 = max(0, min(width - 1, int(round(x1 * sx))))
             ry1 = max(0, min(height - 1, int(round(y1 * sy))))
@@ -508,10 +439,8 @@ def detect_vehicles(
     sess,
     img,
     camera_id: str | None = None,
-    conf_thresh: float = 0.25,
-    bike_conf_thresh: float = 0.15,
-    smart_zoom_min_hits: int = 8,
-    max_smart_zoom_tiles: int = 2,
+    conf_thresh: float = 0.20,
+    bike_conf_thresh: float = 0.17,
 ):
     import numpy as np
 
@@ -519,33 +448,21 @@ def detect_vehicles(
     out_name = sess.get_outputs()[0].name
     fmt = detect_onnx_format(sess)
     W, H = img.size
-    regions = build_camera_tiles(camera_id, W, H)
-
     all_boxes, all_scores, all_cls = [], [], []
-    dense_tiles: list[tuple[int, tuple[int, int, int, int]]] = []
-
-    # Pass 1: Full frame + per-camera calibrated road-zone tiles
-    for idx, region in enumerate(regions):
-        res = _run_region_inference(sess, inp_name, out_name, fmt, img, region, W, H, conf_thresh, bike_conf_thresh)
-        if res is None:
+    for region in build_camera_tiles(camera_id, W, H):
+        result = _run_region_inference(sess, inp_name, out_name, fmt, img, region, W, H, conf_thresh, bike_conf_thresh)
+        if result is None:
             continue
-        b, s, c = res
-        all_boxes.append(b)
-        all_scores.append(s)
-        all_cls.append(c)
-        if idx > 0 and len(b) >= smart_zoom_min_hits:
-            dense_tiles.append((len(b), region))
-
-    # Pass 2 (Adaptive Smart Zoom): Auto super-zoom into the busiest jammed tiles (2x2 sub-crops)
-    dense_tiles.sort(key=lambda item: item[0], reverse=True)
-    for _, busy_region in dense_tiles[:max_smart_zoom_tiles]:
-        for sub_region in split_smart_zoom_subtiles(*busy_region):
-            res = _run_region_inference(sess, inp_name, out_name, fmt, img, sub_region, W, H, conf_thresh, bike_conf_thresh)
-            if res is not None:
-                b, s, c = res
-                all_boxes.append(b)
-                all_scores.append(s)
-                all_cls.append(c)
+        boxes, scores, classes = result
+        # Reject clipped fragments before cross-scale NMS.
+        valid = np.all(boxes[:, 2:] - boxes[:, :2] >= 6, axis=1)
+        for i, (edge, outer) in enumerate(zip(region, (0, 0, W, H))):
+            if edge != outer:
+                valid &= np.abs(boxes[:, i] - edge) >= 3
+        if valid.any():
+            all_boxes.append(boxes[valid])
+            all_scores.append(scores[valid])
+            all_cls.append(classes[valid])
 
     if not all_boxes:
         return np.empty((0, 4)), np.empty((0,)), np.empty((0,), dtype=int)
@@ -682,7 +599,7 @@ TUAS_4713_VIADUCT_DECK = [
 ]
 
 
-def has_4713_viaduct_glare(img) -> bool:
+def has_4713_viaduct_glare(img, night=True) -> bool:
     """Reject glare-obscured outbound frames; luminance cannot count distinct vehicles."""
     import numpy as np
     from PIL import Image, ImageDraw
@@ -703,6 +620,8 @@ def has_4713_viaduct_glare(img) -> bool:
         return False
 
     gray = np.asarray(img.convert("L"), dtype=np.float32)
+    if not night:
+        return float(np.mean(gray[deck_roi] >= 235.0)) > .42
     ref_bright = float(np.mean(gray[ref_roi] >= 205.0))
     if ref_bright >= 0.08:
         return False
@@ -710,123 +629,135 @@ def has_4713_viaduct_glare(img) -> bool:
     return deck_bright - ref_bright > 0.04
 
 
-def analyze_checkpoint_group(sess, cameras: list[dict], save_samples_dir: Path | None = None) -> dict:
+COUNTABLE = ("Smooth", "Moderate", "Heavy")
+DIRECTIONS = ("towards_jb", "towards_sg")
+
+
+def lane_status(img, cid, direction, boxes, night):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    lane = Image.new("L", (768, 432))
+    draw = ImageDraw.Draw(lane)
+    for poly in LANES[cid]["lanes"][direction]:
+        draw.polygon([tuple(p) for p in poly], fill=1)
+    for rect in LANES[cid]["exclude"]:
+        draw.rectangle(rect, fill=0)
+    if cid == "4713":
+        draw.rectangle((0, 300, 767, 431), fill=0)  # separate bike strip
+    mask = np.asarray(lane) > 0
+    gray = np.asarray(img.convert("L").resize(lane.size))
+    pixels = gray[mask]
+    if not pixels.size or (pixels < 30).mean() >= .66 or (pixels > 240).mean() >= .42 or pixels.std() <= 11:
+        return "Uncertain"
+
+    # Union coverage in eight longitudinal bands, independent of duplicate boxes.
+    axis = np.indices(mask.shape)[1 if cid in ("2701", "4703") else 0]
+    bins = np.linspace(axis[mask].min(), axis[mask].max() + 1, 9)
+    if night:
+        lights = np.histogram(axis[mask & (gray > 240)], bins)[0]
+        if (lights >= 25).sum() >= 6:
+            return "Queue likely"
+        if not boxes and lights.max() > 80:
+            return "Uncertain"
+    paint = Image.new("L", lane.size)
+    drawer = ImageDraw.Draw(paint)
+    for box in boxes:
+        drawer.rectangle(box, fill=1)
+    covered = np.histogram(axis[mask & (np.asarray(paint) > 0)], bins)[0]
+    density = covered / np.maximum(1, np.histogram(axis[mask], bins)[0])
+    dense = (density >= .30).sum()
+    # Long trucks span several sections even on a freely moving bridge.
+    if dense >= 5 and len(boxes) >= 16:
+        return "Heavy"
+    return "Moderate" if dense >= 3 and len(boxes) >= 8 else "Smooth"
+
+
+def camera_result(cid, stamp, statuses, found, reason=None):
+    known = all(status in COUNTABLE for status in statuses.values())
+    counts = {label: 0 for label in VEHICLE_CLASSES.values()}
+    result = dict(camera_id=cid, label=LABELS[cid], timestamp=stamp,
+                  count_quality=reason or ("available" if known else "limited"),
+                  total_vehicles=len(found) if known else None, counts=counts if known else None)
+    for direction, status in statuses.items():
+        result[direction + "_status"] = status
+        result[direction] = sum(d == direction for d, _ in found) if status in COUNTABLE else None
+    for _, cls in found:
+        counts[VEHICLE_CLASSES[cls]] += 1
+    return result
+
+
+def analyze_camera(sess, cam, save_samples_dir):
+    cid, stamp = cam["camera_id"], cam.get("timestamp")
+    lanes = LANES[cid]["lanes"]
+
+    def unknown(reason):
+        return camera_result(cid, stamp, {d: "Uncertain" for d in lanes}, [], reason)
+
+    if not fresh(stamp):
+        return unknown("stale")
+    url = cam.get("image", "")
+    if not isinstance(url, str) or not re.fullmatch(r"https://(?:datamall\.lta\.gov\.sg|images\.data\.gov\.sg)/[\w./-]+\.jpg", url):
+        return unknown("invalid")
     from PIL import Image
+    try:
+        response = requests.get(url, timeout=15, allow_redirects=False)
+        response.raise_for_status()
+        img = Image.open(io.BytesIO(response.content))
+        if img.size != (1920, 1080):
+            return unknown("framing")
+        img = img.convert("RGB")
+    except (requests.RequestException, OSError, Image.DecompressionBombError):
+        return unknown("image")
+    if save_samples_dir:
+        save_samples_dir.mkdir(parents=True, exist_ok=True)
+        img.save(save_samples_dir / f"cam_{cid}_{frame_time(stamp):%Y%m%d_%H%M%S}.jpg", quality=92)
+    if cid == "4713" and has_4713_viaduct_glare(img, night=is_night(stamp)):
+        return unknown("glare")
+    if cid == "4703" and detect_4703_contraflow(img, stamp):
+        return unknown("contraflow")
 
-    totals = {"car": 0, "motorcycle": 0, "bus": 0, "truck": 0}
-    directions = {"towards_jb": 0, "towards_sg": 0}
-    weighted_jb = 0.0
-    weighted_sg = 0.0
-    cam_summaries = []
-    jb_count_reason = None
-
-    for cam in cameras:
-        cid = str(cam.get("camera_id", ""))
-        url = cam.get("image")
-        if not url:
+    found = []
+    road = {d: [] for d in lanes}
+    boxes, _, classes = detect_vehicles(sess, img, camera_id=cid)
+    for box, cls in zip(boxes, classes):
+        x, y, u, v = [float(z) / 2.5 for z in box]
+        d = classify_direction(cid, (x + u) / 2, y + .8 * (v - y), 768, 432)
+        if d not in road:
             continue
-        try:
-            resp = requests.get(url, timeout=20)
-            resp.raise_for_status()
-            img = Image.open(io.BytesIO(resp.content)).convert("RGB")
-            if save_samples_dir is not None:
-                save_samples_dir.mkdir(parents=True, exist_ok=True)
-                stamp = datetime.now(SGT).strftime("%Y%m%d_%H%M%S")
-                img.save(save_samples_dir / f"cam_{cid}_{stamp}.jpg", quality=92)
-        except Exception as exc:
-            cam_summaries.append({"camera_id": cid, "error": str(exc)})
+        if cid == "2701" and x < 160 and y > 365 and u - x > 70:
             continue
-
-        if cid == "4713" and has_4713_viaduct_glare(img):
-            jb_count_reason = "glare"
-            cam_summaries.append({
-                "camera_id": cid,
-                "label": CAMERA_ZONES[cid]["name"],
-                "timestamp": cam.get("timestamp"),
-                "count_quality": "glare",
-                "total_vehicles": None,
-                "towards_jb": None,
-                "towards_sg": None,
-                "counts": None,
-            })
+        if cid == "2702" and d == "towards_sg" and u - x > 75:
             continue
+        if cid == "4703" and cls == 2 and u - x < 9:
+            continue
+        road[d].append((x, y, u, v))
+        found.append((d, int(cls)))
+    statuses = {d: lane_status(img, cid, d, road[d], is_night(stamp)) for d in lanes}
+    return camera_result(cid, stamp, statuses, found)
 
-        W, H = img.size
-        boxes, _, clss = detect_vehicles(sess, img, camera_id=cid)
-        cam_counts = {"car": 0, "motorcycle": 0, "bus": 0, "truck": 0}
-        cam_dir = {"towards_jb": 0, "towards_sg": 0}
-        contraflow_override = detect_4703_contraflow(img, cam.get("timestamp")) if cid == "4703" else None
 
-        for box, cls_id in zip(boxes, clss):
-            cx = float((box[0] + box[2]) / 2.0)
-            cy = float((box[1] + box[3]) / 2.0)
-            direction = classify_direction(cid, cx, cy, W, H, cam.get("timestamp"), contraflow_active=contraflow_override)
-            if direction == "ignored":
-                continue
-            label = VEHICLE_CLASSES[int(cls_id)]
-            weight = 0.5 if label == "motorcycle" else (2.0 if label in ("bus", "truck") else 1.0)
-            cam_counts[label] += 1
-            totals[label] += 1
-            if direction in cam_dir:
-                cam_dir[direction] += 1
-                directions[direction] += 1
-                if direction == "towards_jb":
-                    weighted_jb += weight
-                else:
-                    weighted_sg += weight
-
-        if cid == "2702":
-            viaduct_bikes = estimate_2702_bike_viaduct_count(img)
-            if viaduct_bikes > cam_counts["motorcycle"]:
-                extra_bikes = viaduct_bikes - cam_counts["motorcycle"]
-                cam_counts["motorcycle"] += extra_bikes
-                totals["motorcycle"] += extra_bikes
-                cam_dir["towards_jb"] += extra_bikes
-                directions["towards_jb"] += extra_bikes
-                weighted_jb += 0.5 * extra_bikes
-        elif cid == "4713":
-            lane_bikes = estimate_4713_bike_lane_count(img)
-            if lane_bikes > cam_counts["motorcycle"]:
-                extra_bikes = lane_bikes - cam_counts["motorcycle"]
-                cam_counts["motorcycle"] += extra_bikes
-                totals["motorcycle"] += extra_bikes
-                cam_dir["towards_jb"] += extra_bikes
-                directions["towards_jb"] += extra_bikes
-                weighted_jb += 0.5 * extra_bikes
-
-        cam_summaries.append({
-            "camera_id": cid,
-            "label": CAMERA_ZONES.get(cid, {}).get("name", f"Camera {cid}"),
-            "timestamp": cam.get("timestamp"),
-            "count_quality": "available",
-            "total_vehicles": sum(cam_counts.values()),
-            "towards_jb": cam_dir["towards_jb"],
-            "towards_sg": cam_dir["towards_sg"],
-            "counts": cam_counts,
-        })
-
-    if not any(cam.get("count_quality") == "available" for cam in cam_summaries):
-        return {
-            "status": "Unavailable", "towards_jb_status": "Unavailable", "towards_sg_status": "Unavailable",
-            "towards_jb_count_reason": jb_count_reason, "total_vehicles": None, "weighted_load": None,
-            "towards_jb": None, "towards_sg": None, "counts": None, "cameras": cam_summaries,
-        }
-
-    weighted_total = totals["car"] + 0.5 * totals["motorcycle"] + 2.0 * (totals["bus"] + totals["truck"])
-    jb_status = load_level(weighted_jb, smooth_max=15.0, moderate_max=27.0)
-    sg_status = load_level(weighted_sg, smooth_max=15.0, moderate_max=27.0)
-    return {
-        "status": "Partial" if jb_count_reason else load_level(max(weighted_jb, weighted_sg), smooth_max=15.0, moderate_max=27.0),
-        "towards_jb_status": "Unavailable" if jb_count_reason else jb_status,
-        "towards_sg_status": sg_status,
-        "towards_jb_count_reason": jb_count_reason,
-        "total_vehicles": None if jb_count_reason else sum(totals.values()),
-        "weighted_load": None if jb_count_reason else round(weighted_total, 1),
-        "towards_jb": None if jb_count_reason else directions["towards_jb"],
-        "towards_sg": directions["towards_sg"],
-        "counts": None if jb_count_reason else totals,
-        "cameras": cam_summaries,
-    }
+def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
+    rows = [analyze_camera(sess, cam, save_samples_dir) for cam in cameras if cam.get("camera_id") in LANES]
+    group = dict(cameras=rows, schema=2, total_vehicles=None, weighted_load=None, counts=None,
+                 towards_jb_count_reason=next((c["count_quality"] for c in rows if c["count_quality"] != "available"), None))
+    for d in DIRECTIONS:
+        views = [c for c in rows if d in c]
+        states = [c[d + "_status"] for c in views]
+        group[d] = None
+        if views and all(s in COUNTABLE for s in states):
+            group[d] = sum(c[d] for c in views)
+            status = max(states, key=COUNTABLE.index)
+        else:
+            status = "Queue likely" if "Queue likely" in states else "Uncertain"
+        group[d + "_status"] = status
+    group["status"] = "Partial" if any(group[d] is not None for d in DIRECTIONS) else "Unavailable"
+    if all(group[d] is not None for d in DIRECTIONS):
+        counts = {name: sum(c["counts"][name] for c in rows) for name in VEHICLE_CLASSES.values()}
+        group.update(status=max((group[d + "_status"] for d in DIRECTIONS), key=COUNTABLE.index),
+                     total_vehicles=sum(counts.values()), counts=counts,
+                     weighted_load=counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"]))
+    return group
 
 
 def compute_hourly_averages(snapshots: list[dict]) -> dict:
@@ -905,8 +836,9 @@ def update_history(traffic: dict) -> dict:
 def select_dashboard_cameras(cameras: list[dict], location_key: str) -> list[dict]:
     wanted = DASHBOARD_CAMERA_IDS.get(location_key, [])
     by_id = {str(cam.get("camera_id", "")): cam for cam in cameras}
-    selected = [by_id[cid] for cid in wanted if cid in by_id]
-    return selected if selected else cameras[:2]
+    if not any(cid in by_id for cid in wanted):
+        return []
+    return [by_id.get(cid, {"camera_id": cid}) for cid in wanted]
 
 
 def main() -> None:
@@ -926,7 +858,9 @@ def main() -> None:
     checkpoints = json.loads(CHECKPOINTS_FILE.read_text(encoding="utf-8"))
 
     model_path = ensure_model()
-    sess = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = min(4, os.cpu_count() or 1)
+    sess = ort.InferenceSession(str(model_path), options, providers=["CPUExecutionProvider"])
 
     now_utc = datetime.now(timezone.utc)
     woodlands = analyze_checkpoint_group(
@@ -946,6 +880,7 @@ def main() -> None:
         else "YOLOX-M ONNX (road-zone SAHI tiled detection)"
     )
     traffic = {
+        "schema": 2,
         "model": model_label,
         "source_name": checkpoints.get("source_name", "LTA / data.gov.sg"),
         "last_updated": now_utc.isoformat(),
