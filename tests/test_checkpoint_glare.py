@@ -36,6 +36,9 @@ class CheckpointGlareTests(unittest.TestCase):
     def test_glare_is_unknown_not_zero_and_keeps_singapore_direction(self):
         mod = load("analyze-checkpoints.py")
         clear = Image.new("RGB", (1920, 1080), (60, 60, 60))
+        floodlit = clear.copy()
+        ImageDraw.Draw(floodlit).polygon(mod.TUAS_4713_VIADUCT_DECK, fill=(215, 215, 215))
+        self.assertFalse(mod.has_4713_viaduct_glare(floodlit, night=True))
         glare = clear.copy()
         ImageDraw.Draw(glare).polygon(mod.TUAS_4713_VIADUCT_DECK, fill=(240, 240, 240))
         self.assertTrue(mod.has_4713_viaduct_glare(glare))
@@ -82,12 +85,12 @@ class CheckpointGlareTests(unittest.TestCase):
             mod.render_travel_advisor(traffic),
             mod.render_travel_briefing({}, traffic, {}),
         ):
-            self.assertIn("Heavy (Long queue)", rendered)
+            self.assertIn("Heavy (Long queue · ~40+)", rendered)
             self.assertNotIn("~300+", rendered)
             self.assertNotIn("303 visible vehicles", rendered)
         self.assertNotIn("Est. mix", mod.render_checkpoint_ai(traffic, "woodlands"))
         wood.update(towards_sg=0, towards_sg_status="Smooth")
-        self.assertEqual(mod.woodlands_inbound_text(wood), "Smooth (Light flow)")
+        self.assertEqual(mod.woodlands_inbound_text(wood), "Smooth (Clear · 0)")
         wood["towards_sg"] = None
         self.assertEqual(mod.woodlands_inbound_text(wood), "Reading unavailable")
 
@@ -100,7 +103,7 @@ class CheckpointGlareTests(unittest.TestCase):
                      "timestamp": CAM_TS}
         tuas["cameras"].append(alternate)
         traffic = {"last_updated": GENERATED, "woodlands": group("2701"), "tuas": tuas}
-        self.assertIn("Cam 4703 only: Building up towards JB", mod.render_checkpoint_ai(traffic, "tuas"))
+        self.assertIn("Cam 4703 only: Building up · ~30+ towards JB", mod.render_checkpoint_ai(traffic, "tuas"))
         self.assertNotIn("is-recommended", mod.render_travel_advisor(traffic))
         self.assertIsNone(tuas["towards_jb"])
         alternate["timestamp"] = "2026-12-13T19:57:30+08:00"

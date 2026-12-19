@@ -622,11 +622,12 @@ def has_4713_viaduct_glare(img, night=True) -> bool:
     gray = np.asarray(img.convert("L"), dtype=np.float32)
     if not night:
         return float(np.mean(gray[deck_roi] >= 235.0)) > .42
-    ref_bright = float(np.mean(gray[ref_roi] >= 205.0))
+    # Require genuinely blown-out headlight glare (>= 235), not normal floodlit concrete/road markings (205-225).
+    ref_bright = float(np.mean(gray[ref_roi] >= 235.0))
     if ref_bright >= 0.08:
         return False
-    deck_bright = float(np.mean(gray[deck_roi] >= 205.0))
-    return deck_bright - ref_bright > 0.04
+    deck_bright = float(np.mean(gray[deck_roi] >= 235.0))
+    return deck_bright >= 0.06 and (deck_bright - ref_bright) > 0.045
 
 
 COUNTABLE = ("Smooth", "Moderate", "Heavy")

@@ -3812,9 +3812,16 @@ select.fuel-selector,
   background: rgba(37, 99, 235, 0.13);
 }
 .lane-row [data-status="Uncertain"],
-.lane-row [data-status="Unavailable"] {
+.lane-row [data-status="Unavailable"],
+.lane-row [data-status="Glare"],
+.lane-row [data-status="Contraflow"] {
   color: var(--muted);
   background: rgba(100, 116, 139, 0.14);
+}
+:root[data-theme="dark"] .lane-row [data-status="Glare"],
+:root[data-theme="dark"] .lane-row [data-status="Contraflow"] {
+  color: #fde68a;
+  background: rgba(217, 119, 6, 0.16);
 }
 :root[data-theme="dark"] .lane-row [data-status="Smooth"] {
   color: #86efac;
@@ -9143,12 +9150,12 @@ main .conv-input-row select { flex-shrink: 0; }
 
 /* Keep the direction and road user together on compact camera cards. */
 .lane-row.lane-flow {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(4.2em, auto) auto minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
-  font-size: .82rem;
+  gap: 6px;
+  font-size: .84rem;
   line-height: 1.3;
 }
-.lane-flow .lane-cue { color: var(--muted); text-align: right; font-size: .78rem; }
+.lane-flow .lane-cue { color: var(--muted); text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lane-flow + .lane-flow { margin-top: 3px; }
 .lane-flow [data-status] { padding-inline: 7px; }

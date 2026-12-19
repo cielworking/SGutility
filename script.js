@@ -1462,9 +1462,22 @@ function woodlandsInboundText(loc) {
 }
 
 // Keep these labels in sync with lane_cue in render-static-pages.py.
+function roughCount(count) {
+  if (!Number.isSafeInteger(count) || count < 0) return "";
+  if (count === 0) return "0";
+  if (count < 10) return "<10";
+  if (count < 20) return "~10+";
+  if (count < 100) return `~${Math.floor(count / 10) * 10}+`;
+  return `~${Math.floor(count / 20) * 20}+`;
+}
+
 function laneCue(status, count) {
   if (!Number.isSafeInteger(count) || count < 0) return "";
-  return flowCue(status);
+  const bucket = roughCount(count);
+  if (status === "Smooth") return count === 0 ? "Clear · 0" : `Light · ${bucket}`;
+  if (status === "Moderate") return `Building up · ${bucket}`;
+  if (status === "Heavy") return `Long queue · ${bucket}`;
+  return "";
 }
 
 function flowCue(status) {
@@ -1667,21 +1680,34 @@ function cameraReading(cam, compact, now) {
   const fresh = age >= 0 && age < MAX_ADVISOR_FRAME_AGE_MS;
   const clock = fresh ? "As of " + shortClockSgt(cam.timestamp) + " SGT" : "Out of date";
   const lanes = fresh && ["towards_jb", "towards_sg"].filter(d => d + "_status" in cam).map(d => {
-    const reason = cam.count_quality === "glare" ? "Camera glare" :
+    const reasonStatus = cam.count_quality === "glare" ? "Glare" :
       cam.count_quality === "contraflow" ? "Contraflow" : "";
+    const reasonCue = reasonStatus ? "Check photo" : "";
     const direction = d === "towards_jb" ? "To JB" : "To SG";
     function row(label, state, cue) {
-      // Only the fixed states and cues below may reach the markup.
-      const status = cue ? state : state === "Queue likely" ? state : "Uncertain";
-      const text = cue || (label === "Vehicles" && reason) ||
-        (status === "Queue likely" ? "Possible queue" : "Limited view");
-      return `<span class="lane-row lane-flow"><span>${direction} · ${label}</span>
-        <strong data-status="${status}">${status}</strong><span class="lane-cue">${text}</span></span>`;
+      let status = state;
+      let text = cue;
+      if (!text) {
+        if (state === "Queue likely") {
+          status = "Queue likely";
+          text = "Headlights seen";
+        } else if (reasonStatus) {
+          status = reasonStatus;
+          text = reasonCue;
+        } else {
+          status = "Uncertain";
+          text = "Check photo";
+        }
+      }
+      return `<span class="lane-row lane-flow"><span>${label}</span>
+        <strong data-status="${status}">${status}</strong><span class="lane-cue">${escapeHtml(text)}</span></span>`;
     }
     const state = cam[d + "_status"];
     const bike = cam[d + "_bike_status"];
-    return row("Vehicles", state, !reason && laneCue(state, cam[d])) +
-      row("Bikes", bike, !reason && flowCue(bike));
+    const bikeCue = !reasonStatus && flowCue(bike);
+    // Only show Bikes row when there is a real reading (never spam "Uncertain · Limited view").
+    return row(direction, state, !reasonStatus && laneCue(state, cam[d])) +
+      (bikeCue ? row(`${direction} · Bikes`, bike, bikeCue) : "");
   }).join("");
   const id = "Camera " + escapeHtml(cam.camera_id);
   const name = cam.label ? `<strong>${escapeHtml(cam.label)}</strong> <span class="lane-meta">${id}</span>` : `<strong>${id}</strong>`;
@@ -1714,12 +1740,30 @@ function renderTravelAdvisor() {
   if (!w || !t) return;
 
   if (checkpointTraffic.schema === 2) {
-    advisor.innerHTML = '<strong>Checkpoint traffic estimates</strong><div class="travel-advisor-grid">' +
-      [["woodlands", w, "Woodlands"], ["tuas", t, "Tuas"]].map(([key, group, title]) =>
-        `<div class="travel-route-box"><div>${laneReadings(group, { title })}</div>
-         <span data-advisor-weather="${key}">${advisorWeatherLine(key, "")}</span>
+    const now = Date.now();
+    const freshness = travelAdvisorFreshness(w, t, now);
+    const wNotice = outboundCountNotice(w, "woodlands");
+    const tNotice = outboundCountNotice(t, "tuas");
+    const countable = s => s === "Smooth" || s === "Moderate" || s === "Heavy";
+    const groupJbClear = g => countable(g.towards_jb_status) && Number.isSafeInteger(g.towards_jb) &&
+      (g.cameras || []).filter(c => "towards_jb_status" in c).every(c => countable(c.towards_jb_status));
+    const canCompare = navigator.onLine !== false && !travelAdvisorReconnecting && !freshness.reason &&
+      !wNotice && !tNotice && groupJbClear(w) && groupJbClear(t);
+    const wJb = Number(w.towards_jb || 0);
+    const tJb = Number(t.towards_jb || 0);
+    const jbRec = tJb < wJb ? "Tuas Second Link" : wJb < tJb ? "Woodlands Causeway" : "Tie — check both cameras";
+    const headline = canCompare
+      ? `Lighter to JB now: ${jbRec} (${roughCount(Math.min(wJb, tJb))} vs ${roughCount(Math.max(wJb, tJb))} est.)`
+      : "Live checkpoint comparison";
+    const wClass = canCompare && wJb < tJb ? " is-recommended" : "";
+    const tClass = canCompare && tJb < wJb ? " is-recommended" : "";
+    advisor.innerHTML = `<div class="ai-traffic-head"><div><span class="ai-traffic-kicker">Which Crossing Now? · Approach Cameras</span><strong>${escapeHtml(headline)}</strong></div></div>` +
+      '<div class="travel-advisor-grid">' +
+      [["woodlands", w, "Woodlands", wClass], ["tuas", t, "Tuas", tClass]].map(([key, group, title, cls]) =>
+        `<div class="travel-route-box${cls}"><div>${laneReadings(group, { title })}</div>
+         <span class="travel-route-weather" data-advisor-weather="${key}">${advisorWeatherLine(key, "")}</span>
          <a class="detail-link" href="/${key}-checkpoint.html">All ${title} cameras →</a></div>`
-      ).join("") + '</div><p class="ai-traffic-disclaimer">Traffic reflects visible roads only. Immigration wait times may differ.</p>';
+      ).join("") + '</div><p class="ai-traffic-disclaimer">Approximate counts from public approach cameras only. Indoor immigration queues may differ.</p>';
     return;
   }
   const wJb = Number(w.towards_jb || 0);
@@ -1813,7 +1857,7 @@ function renderLegacyCheckpointPanels() {
     panel.hidden = false;
     if (checkpointTraffic.schema === 2) {
       panel.innerHTML = '<strong>Traffic by camera</strong><div>' + laneReadings(loc) +
-        '</div><p class="ai-traffic-disclaimer">Vehicles exclude bikes. Limited view means the camera cannot confirm traffic. Times in SGT.</p>';
+        '</div><p class="ai-traffic-disclaimer">Approximate visible vehicle counts from public LTA cameras. Times in SGT.</p>';
       return;
     }
     const notice = outboundCountNotice(loc, key);

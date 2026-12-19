@@ -149,10 +149,31 @@ def woodlands_inbound_text(loc):
     return f"{status} ({estimate})" if estimate else status
 
 
+def rough_count(value):
+    if type(value) is not int or not 0 <= value < 2**53:
+        return ""
+    if value == 0:
+        return "0"
+    if value < 10:
+        return "<10"
+    if value < 20:
+        return "~10+"
+    if value < 100:
+        return f"~{(value // 10) * 10}+"
+    return f"~{(value // 20) * 20}+"
+
+
 def lane_cue(status, count):
     if type(count) is not int or not 0 <= count < 2**53:
         return ""
-    return flow_cue(status)
+    bucket = rough_count(count)
+    if status == "Smooth":
+        return "Clear · 0" if count == 0 else f"Light · {bucket}"
+    if status == "Moderate":
+        return f"Building up · {bucket}"
+    if status == "Heavy":
+        return f"Long queue · {bucket}"
+    return ""
 
 
 def flow_cue(status):
@@ -165,7 +186,8 @@ def lane_estimate(loc, key):
 
 def lane_rows(cam):
     rows = []
-    reason = {"glare": "Camera glare", "contraflow": "Contraflow"}.get(cam.get("count_quality"))
+    reason = {"glare": "Check photo", "contraflow": "Check photo"}.get(cam.get("count_quality"))
+    reason_status = {"glare": "Glare", "contraflow": "Contraflow"}.get(cam.get("count_quality"))
     try:
         age = datetime.now(timezone.utc) - datetime.fromisoformat(cam["timestamp"].replace("Z", "+00:00"))
         if not 0 <= age.total_seconds() < 1800:
@@ -175,17 +197,25 @@ def lane_rows(cam):
     for key, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
         if key + "_status" not in cam:
             continue
-        for label, field in (("Vehicles", "_status"), ("Bikes", "_bike_status")):
-            state = cam.get(key + field)
-            cue = lane_cue(state, cam.get(key)) if label == "Vehicles" else flow_cue(state)
-            if reason:
-                cue = ""
-            if not cue:
-                state = "Queue likely" if state == "Queue likely" else "Uncertain"
-                cue = reason if label == "Vehicles" and reason else (
-                    "Possible queue" if state == "Queue likely" else "Limited view")
-            rows.append(f'<span class="lane-row lane-flow"><span>{direction} · {label}</span>'
-                        f'<strong data-status="{state}">{state}</strong><span class="lane-cue">{cue}</span></span>')
+        state = cam.get(key + "_status")
+        cue = lane_cue(state, cam.get(key)) if not reason else ""
+        if not cue:
+            if state == "Queue likely":
+                cue = "Headlights seen"
+            elif reason_status:
+                state = reason_status
+                cue = reason
+            else:
+                state = "Uncertain"
+                cue = "Check photo"
+        rows.append(f'<span class="lane-row lane-flow"><span>{direction}</span>'
+                    f'<strong data-status="{state}">{state}</strong><span class="lane-cue">{html.escape(cue)}</span></span>')
+        # Only show a dedicated Bikes row when there is a real reading (avoid "Uncertain · Limited view" clutter).
+        bike_state = cam.get(key + "_bike_status")
+        bike_cue = flow_cue(bike_state) if not reason else ""
+        if bike_cue:
+            rows.append(f'<span class="lane-row lane-flow"><span>{direction} · Bikes</span>'
+                        f'<strong data-status="{bike_state}">{bike_state}</strong><span class="lane-cue">{html.escape(bike_cue)}</span></span>')
     return rows
 
 
@@ -463,7 +493,7 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
   <details class="camera-guide"><summary>Lane guide</summary><p>{guide}</p></details>
 </article>""")
     return ('<div class="camera-views">' + "\n".join(cards) + '</div>'
-            '<p class="camera-footnote">Vehicles exclude bikes. Limited view means the camera cannot confirm traffic. Times in SGT.</p>')
+            '<p class="camera-footnote">Approximate visible vehicle counts from public LTA cameras. Bikes shown when clearly visible. Times in SGT.</p>')
 
 
 def render_travel_advisor(traffic, weather=None):
