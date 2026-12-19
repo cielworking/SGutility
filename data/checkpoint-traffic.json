@@ -2,68 +2,88 @@
   "schema": 2,
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-19T12:31:21.082983+00:00",
+  "last_updated": "2026-12-19T12:36:53.262891+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-19T20:31:09+08:00",
-        "count_quality": "limited",
-        "total_vehicles": null,
-        "counts": null,
+        "timestamp": "2026-12-19T20:36:09+08:00",
+        "count_quality": "available",
+        "total_vehicles": 41,
+        "counts": {
+          "car": 34,
+          "motorcycle": 0,
+          "bus": 5,
+          "truck": 2
+        },
         "towards_jb_status": "Smooth",
-        "towards_jb": 5,
-        "towards_sg_status": "Queue likely",
-        "towards_sg": null
+        "towards_jb": 3,
+        "towards_sg_status": "Heavy",
+        "towards_sg": 38
       },
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-19T20:31:09+08:00",
-        "count_quality": "limited",
-        "total_vehicles": null,
-        "counts": null,
-        "towards_jb_status": "Queue likely",
-        "towards_jb": null,
+        "timestamp": "2026-12-19T20:36:09+08:00",
+        "count_quality": "available",
+        "total_vehicles": 49,
+        "counts": {
+          "car": 46,
+          "motorcycle": 1,
+          "bus": 1,
+          "truck": 1
+        },
+        "towards_jb_status": "Heavy",
+        "towards_jb": 43,
         "towards_sg_status": "Smooth",
-        "towards_sg": 2
+        "towards_sg": 6
       }
     ],
     "schema": 2,
-    "total_vehicles": null,
-    "weighted_load": null,
-    "counts": null,
-    "towards_jb_count_reason": "limited",
-    "towards_jb": null,
-    "towards_jb_status": "Queue likely",
-    "towards_sg": null,
-    "towards_sg_status": "Queue likely",
-    "status": "Unavailable"
+    "total_vehicles": 90,
+    "weighted_load": 98.5,
+    "counts": {
+      "car": 80,
+      "motorcycle": 1,
+      "bus": 6,
+      "truck": 3
+    },
+    "towards_jb_count_reason": null,
+    "towards_jb": 46,
+    "towards_jb_status": "Heavy",
+    "towards_sg": 44,
+    "towards_sg_status": "Heavy",
+    "status": "Heavy"
   },
   "tuas": {
     "cameras": [
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-19T20:31:09+08:00",
-        "count_quality": "limited",
-        "total_vehicles": null,
-        "counts": null,
-        "towards_sg_status": "Queue likely",
-        "towards_sg": null,
-        "towards_jb_status": "Queue likely",
-        "towards_jb": null
+        "timestamp": "2026-12-19T20:36:09+08:00",
+        "count_quality": "available",
+        "total_vehicles": 20,
+        "counts": {
+          "car": 9,
+          "motorcycle": 9,
+          "bus": 1,
+          "truck": 1
+        },
+        "towards_sg_status": "Smooth",
+        "towards_sg": 7,
+        "towards_jb_status": "Smooth",
+        "towards_jb": 13
       },
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-19T20:31:09+08:00",
+        "timestamp": "2026-12-19T20:36:09+08:00",
         "count_quality": "glare",
         "total_vehicles": null,
         "counts": null,
-        "towards_jb_status": "Uncertain",
+        "towards_jb_status": "Queue likely",
         "towards_jb": null
       }
     ],
@@ -71,11 +91,11 @@
     "total_vehicles": null,
     "weighted_load": null,
     "counts": null,
-    "towards_jb_count_reason": "limited",
+    "towards_jb_count_reason": "glare",
     "towards_jb": null,
     "towards_jb_status": "Queue likely",
-    "towards_sg": null,
-    "towards_sg_status": "Queue likely",
-    "status": "Unavailable"
+    "towards_sg": 7,
+    "towards_sg_status": "Smooth",
+    "status": "Partial"
   }
 }
