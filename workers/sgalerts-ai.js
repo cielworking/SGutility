@@ -13,9 +13,15 @@ const LOCATIONS = {
     "4713": [1.347645829, 103.6366955],
 };
 
-const MODEL_VERSION = "v16-bike-flow";
+const MODEL_VERSION = "v17-simple-estimates";
 const MAIN = {woodlands: ["2701", "2702"], tuas: ["4703", "4713"]};
-const KNOWN = ["Smooth", "Moderate", "Heavy"];
+
+function levelFromCount(n, lowMax = 20, medMax = 45) {
+  if (!Number.isSafeInteger(n) || n < 0) return "Unavailable";
+  if (n <= lowMax) return "Low";
+  if (n <= medMax) return "Medium";
+  return "Heavy";
+}
 
 function checkedGroup(group, ids, now) {
   const cameras = ids.map(camera_id => {
@@ -24,35 +30,40 @@ function checkedGroup(group, ids, now) {
     const age = now - Date.parse(timestamp);
     const fresh = typeof timestamp === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp) &&
       age >= 0 && age < 1800000;
-    const cam = {camera_id, timestamp: timestamp || null, label: source?.label,
-      count_quality: fresh ? source.count_quality : "stale"};
+    const cam = {
+      camera_id,
+      timestamp: timestamp || null,
+      label: source?.label,
+      count_quality: fresh ? "available" : "stale",
+    };
     for (const d of ["towards_jb", "towards_sg"]) {
       if (camera_id === "4713" && d === "towards_sg") continue;
-      const status = source?.[d + "_status"];
-      const known = fresh && KNOWN.includes(status) && Number.isSafeInteger(source[d]) && source[d] >= 0;
-      const bikes = source?.[d + "_bike_status"];
-      cam[d + "_bike_status"] = fresh && KNOWN.includes(bikes) &&
-        !["glare", "contraflow"].includes(source.count_quality) ? bikes : "Uncertain";
-      cam[d] = known ? source[d] : null;
-      cam[d + "_status"] = known ? status : fresh && status === "Queue likely" ? status : "Uncertain";
+      const val = source?.[d];
+      const known = fresh && Number.isSafeInteger(val) && val >= 0;
+      cam[d] = known ? val : null;
+      cam[d + "_status"] = known ? levelFromCount(val, 20, 45) : "Unavailable";
     }
     return cam;
   });
-  const result = {schema: 2, cameras, total_vehicles: null, counts: null, weighted_load: null};
-  for (const d of ["towards_jb", "towards_sg"]) {
-    const views = cameras.filter(cam => d in cam);
-    const states = views.map(cam => cam[d + "_status"]);
-    const complete = states.every(s => KNOWN.includes(s));
-    result[d] = complete ? views.reduce((n, cam) => n + cam[d], 0) : null;
-    result[d + "_status"] = complete ? KNOWN[Math.max(...states.map(s => KNOWN.indexOf(s)))] :
-      states.includes("Queue likely") ? "Queue likely" : "Uncertain";
+  const usable = cameras.filter(c => c.count_quality === "available" && (c.towards_jb !== null || c.towards_sg !== null));
+  const result = { schema: 2, cameras, total_vehicles: null, counts: group?.counts ?? null, weighted_load: group?.weighted_load ?? null };
+  if (!usable.length) {
+    result.status = "Unavailable";
+    result.towards_jb = null;
+    result.towards_sg = null;
+    result.towards_jb_status = "Unavailable";
+    result.towards_sg_status = "Unavailable";
+    return result;
   }
-  if (result.towards_jb !== null && result.towards_sg !== null) {
-    result.total_vehicles = result.towards_jb + result.towards_sg;
-    result.status = KNOWN[Math.max(KNOWN.indexOf(result.towards_jb_status), KNOWN.indexOf(result.towards_sg_status))];
-    result.counts = group.counts ?? null;
-    result.weighted_load = group.weighted_load ?? null;
-  } else result.status = "Partial";
+  const jb = usable.reduce((n, c) => n + (Number.isSafeInteger(c.towards_jb) ? c.towards_jb : 0), 0);
+  const sg = usable.reduce((n, c) => n + (Number.isSafeInteger(c.towards_sg) ? c.towards_sg : 0), 0);
+  const total = jb + sg;
+  result.towards_jb = jb;
+  result.towards_sg = sg;
+  result.total_vehicles = total;
+  result.towards_jb_status = levelFromCount(jb, 20, 45);
+  result.towards_sg_status = levelFromCount(sg, 20, 45);
+  result.status = levelFromCount(total, 30, 65);
   return result;
 }
 

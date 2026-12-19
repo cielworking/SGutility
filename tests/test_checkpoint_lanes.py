@@ -77,35 +77,26 @@ class LaneTests(unittest.TestCase):
         self.assertEqual(len(result), 2)
         self.assertEqual(sum(b[0] < 760 < b[2] for _, b, _, _ in result), 1)
 
-    def test_partial_when_different_directions_are_limited(self):
+    def test_partial_falls_back_to_available_cameras(self):
         from unittest.mock import patch
-        rows = [self.mod.camera_result(cid, None, dict(towards_jb=jb, towards_sg=sg), [])
-                for cid, jb, sg in [("2701", "Smooth", "Queue likely"), ("2702", "Queue likely", "Smooth")]]
+        rows = [
+            dict(camera_id="2701", timestamp=None, count_quality="available", total_vehicles=10,
+                 towards_jb=4, towards_sg=6, towards_jb_status="Low", towards_sg_status="Low",
+                 counts=dict(car=8, motorcycle=2, bus=0, truck=0)),
+            dict(camera_id="2702", timestamp=None, count_quality="stale", total_vehicles=None,
+                 towards_jb=None, towards_sg=None, towards_jb_status="Unavailable", towards_sg_status="Unavailable",
+                 counts=None),
+        ]
         with patch.object(self.mod, "analyze_camera", side_effect=rows):
             group = self.mod.analyze_checkpoint_group(None, rows)
-        self.assertEqual(group["status"], "Partial")
-        self.assertIsNone(group["total_vehicles"])
+        self.assertEqual(group["status"], "Low")
+        self.assertEqual(group["total_vehicles"], 10)
+        self.assertEqual(group["towards_jb"], 4)
+        self.assertEqual(group["towards_sg"], 6)
 
-    def test_queue_likely_only_with_nearby_detections(self):
-        from PIL import Image, ImageDraw
-        from unittest.mock import patch
-        import io
-        from types import SimpleNamespace
-        image = Image.new("RGB", (1920, 1080), (60, 60, 60))
-        ImageDraw.Draw(image).polygon(self.mod.TUAS_4713_VIADUCT_DECK, fill=(240, 240, 240))
-        data = io.BytesIO()
-        image.save(data, format="JPEG")
-        response = SimpleNamespace(content=data.getvalue(), raise_for_status=lambda: None)
-        cam = {"camera_id": "4713", "timestamp": "2026-12-19T20:00:00+08:00",
-               "image": "https://images.data.gov.sg/4713.jpg"}
-        for n, state in [(3, "Uncertain"), (4, "Queue likely")]:
-            boxes = [[1300 + i*40, 395, 1330 + i*40, 430] for i in range(n)]
-            with (
-                patch.object(self.mod, "fresh", return_value=True),
-                patch.object(self.mod.requests, "get", return_value=response),
-                patch.object(self.mod, "detect_vehicles", return_value=(boxes, [.9]*n, [2]*n)),
-            ):
-                result = self.mod.analyze_camera(None, cam, None)
-            self.assertEqual(result["towards_jb_status"], state)
-            self.assertIsNone(result["towards_jb"])
-            self.assertIsNone(result["counts"])
+    def test_traffic_level_thresholds(self):
+        self.assertEqual(self.mod.traffic_level(0), "Low")
+        self.assertEqual(self.mod.traffic_level(20), "Low")
+        self.assertEqual(self.mod.traffic_level(21), "Medium")
+        self.assertEqual(self.mod.traffic_level(45), "Medium")
+        self.assertEqual(self.mod.traffic_level(46), "Heavy")

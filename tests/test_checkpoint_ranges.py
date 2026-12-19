@@ -5,25 +5,22 @@ from test_checkpoint_glare import load
 class RangeTests(unittest.TestCase):
     def test_static_and_travel(self):
         renderer = load("render-static-pages.py")
-        for status, count, expected in [
-            ("Smooth", 0, "Clear · 0"), ("Moderate", 7, "Building up · &lt;10"),
-            ("Heavy", 32, "Long queue · ~30+"), ("Queue likely", None, "Headlights seen"),
-            ("Uncertain", 77, "Check photo"), ("Heavy", None, "Check photo")
-        ]:
-            cam = dict(camera_id="4713", timestamp=renderer.datetime.now(renderer.timezone.utc).isoformat(),
-                       towards_jb=count, towards_jb_status=status, towards_jb_bike_status="Moderate")
-            if status == "Queue likely":
-                cam["count_quality"] = "glare"
-            group = {"cameras": [cam]}
-            for markup in (renderer.saved_lanes(group), renderer.camera_views({}, "tuas", {"tuas": group})):
-                self.assertIn(expected, markup)
-                self.assertIn("To JB", markup)
-                if status != "Queue likely":
-                    self.assertIn("Bikes", markup)
-                    self.assertIn("Building up", markup)
-                else:
-                    self.assertNotIn("Limited view", markup)
-                self.assertNotRegex(markup, r" detected| est\.|Est\. mix")
+        cam = dict(camera_id="4713", timestamp=renderer.datetime.now(renderer.timezone.utc).isoformat(),
+                   towards_jb=32, towards_jb_status="Medium",
+                   counts=dict(car=26, motorcycle=6, bus=0, truck=0))
+        group = {"cameras": [cam]}
+        summary = renderer.render_checkpoint_ai({"tuas": group}, "tuas")
+        self.assertIn("Medium", summary)
+        self.assertIn("~30+", summary)
+        self.assertIn("Est. vehicles:", summary)
+        self.assertIn("Est. bikes:", summary)
+        for banned in ("Glare", "Contraflow", "Uncertain", "Limited view", "Queue likely"):
+            self.assertNotIn(banned, summary)
+        views = renderer.camera_views({}, "tuas", {"tuas": group})
+        self.assertIn("Camera 4713", views)
+        self.assertNotIn("Limited view", views)
+        self.assertNotIn("Contraflow", views)
+        self.assertNotIn("Glare", views)
 
     def test_motorcycle_evidence(self):
         from PIL import Image, ImageDraw

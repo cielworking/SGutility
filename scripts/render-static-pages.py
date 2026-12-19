@@ -248,53 +248,80 @@ def saved_lanes(group):
     return '<strong>Last recorded traffic</strong><span class="lane-cameras">' + "".join(lines) + "</span>"
 
 
+def traffic_level(count, low_max=20, med_max=45):
+    if type(count) is not int or count < 0:
+        return "Unavailable"
+    if count <= low_max:
+        return "Low"
+    if count <= med_max:
+        return "Medium"
+    return "Heavy"
+
+
+def summarize_group(loc):
+    cams = (loc or {}).get("cameras") or []
+    ok_cams = [c for c in cams if isinstance(c.get("counts"), dict)]
+    if isinstance(loc.get("towards_jb"), int) and isinstance(loc.get("towards_sg"), int):
+        jb = loc["towards_jb"]
+        sg = loc["towards_sg"]
+    elif ok_cams:
+        jb = sum(int(c.get("towards_jb") or 0) for c in ok_cams if isinstance(c.get("towards_jb"), int))
+        sg = sum(int(c.get("towards_sg") or 0) for c in ok_cams if isinstance(c.get("towards_sg"), int))
+    else:
+        jb = sg = None
+    counts = loc.get("counts") if isinstance(loc.get("counts"), dict) else None
+    if not counts and ok_cams:
+        counts = {k: sum(int(c["counts"].get(k) or 0) for c in ok_cams) for k in ("car", "motorcycle", "bus", "truck")}
+    if counts:
+        vehicles = int(counts.get("car") or 0) + int(counts.get("bus") or 0) + int(counts.get("truck") or 0)
+        bikes = int(counts.get("motorcycle") or 0)
+        total = vehicles + bikes
+    elif jb is not None and sg is not None:
+        vehicles = jb + sg
+        bikes = None
+        total = jb + sg
+    else:
+        vehicles = bikes = total = None
+    level = traffic_level(total, 30, 65) if total is not None else "Unavailable"
+    return dict(jb=jb, sg=sg, vehicles=vehicles, bikes=bikes, total=total, level=level)
+
+
+def simple_summary_html(loc, title):
+    s = summarize_group(loc)
+    if s["total"] is None:
+        return f'<div class="ai-traffic-head"><strong>{html.escape(title)}</strong><span class="ai-status-pill">Updating</span></div><p class="ai-traffic-disclaimer">Waiting for next camera scan.</p>'
+    slug = s["level"].lower()
+    jb_txt = html.escape(rough_count(s["jb"]) if s["jb"] is not None else "—")
+    sg_txt = html.escape(rough_count(s["sg"]) if s["sg"] is not None else "—")
+    veh_txt = html.escape(rough_count(s["vehicles"]) if s["vehicles"] is not None else "—")
+    bike_txt = html.escape(rough_count(s["bikes"]) if s["bikes"] is not None else "—")
+    stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
+    clock = f"{stamp} SGT" if stamp != "recently" else "recently"
+    return (
+        f'<div class="ai-traffic-head">'
+        f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· {html.escape(clock)}</span></div>'
+        f'<span class="ai-status-pill is-{slug}">{s["level"]}</span>'
+        f'</div>'
+        f'<div class="ai-traffic-stats">'
+        f'<span><strong>Towards JB:</strong> {jb_txt}</span>'
+        f'<span><strong>Towards SG:</strong> {sg_txt}</span>'
+        f'<span><strong>Est. vehicles:</strong> {veh_txt}</span>'
+        f'<span><strong>Est. bikes:</strong> {bike_txt}</span>'
+        f'</div>'
+    )
+
+
 def render_checkpoint_ai(traffic, location_key):
     if not traffic or location_key not in traffic:
         return ""
     loc = traffic.get(location_key) or {}
-    if traffic.get("schema") == 2:
-        return f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">{saved_lanes(loc)}</div>'
-    if loc.get("status") == "Unavailable" or not loc.get("cameras"):
-        return f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">Traffic counts unavailable</div>'
-    notice = outbound_count_notice(loc, location_key)
-    status = "Partial reading" if notice else str(loc.get("status") or "Unknown")
-    status_slug = re.sub(r"[^a-z]+", "-", status.lower()).strip("-") or "unknown"
-    jb_status = html.escape(str(loc.get("towards_jb_status") or "—"))
-    sg_status = html.escape(str(loc.get("towards_sg_status") or "—"))
-    cam_ids = " &amp; ".join(str(c.get("camera_id")) for c in (loc.get("cameras") or []) if c.get("camera_id"))
-    cam_label = f" (Cam {cam_ids})" if cam_ids else ""
-    cam_ts = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None) or traffic.get("last_updated")
-    checked = html.escape(analyzed_frame_label(loc))
-    next_scan = ""
-    try:
-        base_dt = datetime.fromisoformat(str(traffic.get("last_updated") or cam_ts).replace("Z", "+00:00"))
-        if base_dt.tzinfo is None:
-            base_dt = base_dt.replace(tzinfo=SGT)
-        next_dt = base_dt.astimezone(SGT) + timedelta(minutes=15)
-        h12 = next_dt.hour % 12 or 12
-        ampm = "pm" if next_dt.hour >= 12 else "am"
-        next_scan = f" · Next scan ~{h12}:{next_dt.strftime('%M')} {ampm}"
-    except Exception:
-        next_scan = ""
-    inbound = html.escape(woodlands_inbound_text(loc)) if location_key == "woodlands" else f"{sg_status} ({lane_estimate(loc, 'towards_sg')})"
-    status_count = html.escape(status)
-    outbound = html.escape(notice) if notice else f"{jb_status} ({lane_estimate(loc, 'towards_jb')})"
-    note = "LTA cameras show approach roads only. Immigration waits may differ."
-    return f"""<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">
-      <div class="ai-traffic-head">
-        <div>
-          <span class="ai-traffic-kicker">AI traffic density{cam_label}</span>
-          <strong>{html.escape(status)}</strong>
-          <span class="ai-traffic-time"> · {checked}{next_scan}</span>
-        </div>
-        <span class="ai-status-pill is-{status_slug}">{status_count}</span>
-      </div>
-      <div class="ai-traffic-stats">
-        <span><strong>Towards JB:</strong> {outbound}</span>
-        <span><strong>Towards SG:</strong> {inbound}</span>
-      </div>
-      <p class="ai-traffic-disclaimer">{note}</p>
-    </div>"""
+    title = "Woodlands Checkpoint" if location_key == "woodlands" else "Tuas Checkpoint"
+    return (
+        f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">'
+        f'{simple_summary_html(loc, title)}'
+        f'<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>'
+        f'</div>'
+    )
 
 
 def short_clock_sgt(value):
@@ -488,12 +515,11 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
   </button>
   <div class="camera-data">
     <span class="camera-photo-time">Photo {clock}</span>
-{estimates}
   </div>
   <details class="camera-guide"><summary>Lane guide</summary><p>{guide}</p></details>
 </article>""")
     return ('<div class="camera-views">' + "\n".join(cards) + '</div>'
-            '<p class="camera-footnote">Approximate visible vehicle counts from public LTA cameras. Bikes shown when clearly visible. Times in SGT.</p>')
+            '<p class="camera-footnote">Photos from LTA OneMotoring / data.gov.sg. Times in SGT.</p>')
 
 
 def render_travel_advisor(traffic, weather=None):
@@ -501,22 +527,8 @@ def render_travel_advisor(traffic, weather=None):
         return '<p class="loading-state">Comparing Woodlands &amp; Tuas traffic…</p>'
     w = traffic["woodlands"]
     t = traffic["tuas"]
-    if traffic.get("schema") == 2:
-        return f'<strong>Woodlands</strong><br>{saved_lanes(w)}<br><strong>Tuas</strong><br>{saved_lanes(t)}'
-    if any(not loc.get("cameras") or loc.get("status") == "Unavailable" for loc in (w, t)):
-        return '<p class="loading-state">Traffic counts unavailable. No crossing recommendation.</p>'
-    w_notice = outbound_count_notice(w, "woodlands")
-    t_notice = outbound_count_notice(t, "tuas")
-    # Static HTML can be reopened offline at any time. Only the browser may
-    # promote these saved readings to a recommendation after checking freshness.
-    headline = "No crossing recommendation until camera times are checked"
-
-    def density(loc, notice):
-        return "Partial reading" if notice else html.escape(str(loc.get("status") or "—"))
-
-    def outbound(loc, notice):
-        return html.escape(notice) if notice else f'{html.escape(str(loc.get("towards_jb_status") or "—"))} ({lane_estimate(loc, "towards_jb")})'
-
+    ws = summarize_group(w)
+    ts = summarize_group(t)
     sg_rain = ((weather or {}).get("sg_rain") or {}).get("data") or {}
     forecasts = {
         str(r.get("area") or ""): str(r.get("forecast") or "Partly Cloudy").lower()
@@ -524,39 +536,43 @@ def render_travel_advisor(traffic, weather=None):
     }
     sg_psi = (((weather or {}).get("sg_psi") or {}).get("data") or {})
     psi_readings = (sg_psi.get("readings") or {}).get("psi_twenty_four_hourly") or {}
-
     w_fc = html.escape(forecasts.get("Woodlands", "partly cloudy"))
     t_fc = html.escape(forecasts.get("Tuas", "partly cloudy"))
     w_psi_val = psi_readings.get("north")
     t_psi_val = psi_readings.get("west")
     w_psi_str = f"PSI {w_psi_val} ({psi_band(w_psi_val)})" if isinstance(w_psi_val, (int, float)) else "PSI Good"
     t_psi_str = f"PSI {t_psi_val} ({psi_band(t_psi_val)})" if isinstance(t_psi_val, (int, float)) else "PSI Good"
-
+    headline = "Live traffic estimate (Low / Medium / Heavy)"
+    w_cls = ""
+    t_cls = ""
+    if ws["jb"] is not None and ts["jb"] is not None:
+        if ts["jb"] < ws["jb"]:
+            headline = f'Lighter to JB: Tuas ({rough_count(ts["jb"])} vs {rough_count(ws["jb"])})'
+            t_cls = " is-recommended"
+        elif ws["jb"] < ts["jb"]:
+            headline = f'Lighter to JB: Woodlands ({rough_count(ws["jb"])} vs {rough_count(ts["jb"])})'
+            w_cls = " is-recommended"
+        else:
+            headline = f'Similar traffic to JB ({rough_count(ws["jb"])} each)'
     return f"""<div class="ai-traffic-head">
       <div>
-        <span class="ai-traffic-kicker">AI Crossing Advisor · Towards JB &amp; Return</span>
+        <span class="ai-traffic-kicker">Which Crossing Now? · Rough Estimate</span>
         <strong>{html.escape(headline)}</strong>
       </div>
     </div>
     <div class="travel-advisor-grid">
-      <div class="travel-route-box">
-        <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>Last recorded status: <strong>{html.escape(str(w.get("status") or "Unknown"))}</strong></span>
-        <span>Towards JB: {outbound(w, w_notice)} · Towards SG: {html.escape(woodlands_inbound_text(w))}</span>
-        <span class="ai-traffic-time">{html.escape(analyzed_frame_label(w))}</span>
+      <div class="travel-route-box{w_cls}">
+        {simple_summary_html(w, "Woodlands")}
         <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: {w_fc} · North {html.escape(w_psi_str)}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
-      <div class="travel-route-box">
-        <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>Last recorded status: <strong>{density(t, t_notice)}</strong></span>
-        <span>Towards JB: {outbound(t, t_notice)} · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({lane_estimate(t, "towards_sg")})</span>
-        <span class="ai-traffic-time">{html.escape(analyzed_frame_label(t))}</span>
+      <div class="travel-route-box{t_cls}">
+        {simple_summary_html(t, "Tuas")}
         <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: {t_fc} · West {html.escape(t_psi_str)}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">LTA cameras show approach roads only. Immigration waits may differ.</p>"""
+    <p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>"""
 
 
 def render_news_static(news_data):
@@ -884,14 +900,17 @@ def render_speed_cameras_directory(cameras_data):
 def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_count=100):
     w = (traffic or {}).get("woodlands") or {}
     t = (traffic or {}).get("tuas") or {}
-    w_status = str(w.get("status") or "Live")
-    t_status = str(t.get("status") or "Live")
+    ws = summarize_group(w)
+    ts = summarize_group(t)
 
-    w_summary = html.escape(outbound_count_notice(w, "woodlands") or f"{w_status} towards JB")
-    t_summary = html.escape(outbound_count_notice(t, "tuas") or f"{t_status} towards JB")
+    def fmt_sum(s):
+        if s["total"] is None:
+            return "Check live cameras"
+        jb = html.escape(rough_count(s["jb"]) if s["jb"] is not None else rough_count(s["total"]))
+        return f'{s["level"]} ({jb} JB)'
 
-    if (traffic or {}).get("schema") == 2:
-        w_summary = t_summary = "View traffic by camera"
+    w_summary = fmt_sum(ws)
+    t_summary = fmt_sum(ts)
 
     # Cheapest petrol 95 & 92 & diesel
     cheapest_95 = None
@@ -1117,7 +1136,7 @@ def render_checkpoint(data, location_key, title, source_url=None, traffic=None):
         f'<span class="freshness-time">{html.escape(updated_label(data.get("last_updated")))}</span>'
         "</p>"
     )
-    return freshness + camera_views(data, location_key, traffic)
+    return freshness + render_checkpoint_ai(traffic, location_key) + camera_views(data, location_key, traffic)
 
 
 def render_petrol(prices):

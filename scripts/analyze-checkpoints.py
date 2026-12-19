@@ -954,46 +954,48 @@ def bridge_night(img, detections, riders):
 
 
 
+def traffic_level(count: int, low_max: int = 20, medium_max: int = 45) -> str:
+    if count <= low_max:
+        return "Low"
+    if count <= medium_max:
+        return "Medium"
+    return "Heavy"
+
+
 def analyze_camera(sess, cam, save_samples_dir):
     cid, stamp = cam["camera_id"], cam.get("timestamp")
     lanes = LANES[cid]["lanes"]
 
-    def unknown(reason):
-        return camera_result(cid, stamp, {d: "Uncertain" for d in lanes}, [], reason)
+    def unavailable(reason):
+        return camera_result(cid, stamp, {d: "Unavailable" for d in lanes}, [], reason)
 
     if not fresh(stamp):
-        return unknown("stale")
+        return unavailable("stale")
     url = cam.get("image", "")
     if not isinstance(url, str) or not re.fullmatch(r"https://(?:datamall\.lta\.gov\.sg|images\.data\.gov\.sg)/[\w./-]+\.jpg", url):
-        return unknown("invalid")
+        return unavailable("invalid")
     from PIL import Image
     try:
         response = requests.get(url, timeout=15, allow_redirects=False)
         response.raise_for_status()
         img = Image.open(io.BytesIO(response.content))
         if img.size != (1920, 1080):
-            return unknown("framing")
+            return unavailable("framing")
         img = img.convert("RGB")
     except (requests.RequestException, OSError, Image.DecompressionBombError):
-        return unknown("image")
+        return unavailable("image")
     if save_samples_dir:
         save_samples_dir.mkdir(parents=True, exist_ok=True)
         img.save(save_samples_dir / f"cam_{cid}_{frame_time(stamp):%Y%m%d_%H%M%S}.jpg", quality=92)
     night = is_night(stamp)
-    glare = cid == "4713" and has_4713_viaduct_glare(img, night=night)
-    if glare and not (night and sustained_glare(img)):
-        return unknown("glare")
-    if cid == "4703" and detect_4703_contraflow(img, stamp):
-        return unknown("contraflow")
 
+    # Always run vehicle detection and keep rough estimates (never wipe out frames for glare/contraflow).
     found = []
-    road = {d: [] for d in lanes}
-    bikes = {d: [] for d in lanes}
     boxes, scores, classes = detect_vehicles(sess, img, camera_id=cid)
     for box, score, cls in zip(boxes, scores, classes):
         x, y, u, v = [float(z) / 2.5 for z in box]
         d = classify_direction(cid, (x + u) / 2, y + .8 * (v - y), 768, 432)
-        if d not in road:
+        if d not in lanes:
             continue
         if cid == "2701" and x < 160 and y > 365 and u - x > 70:
             continue
@@ -1003,45 +1005,57 @@ def analyze_camera(sess, cam, save_samples_dir):
             continue
         found.append((d, box, float(score), int(cls)))
 
-    if glare:
-        state = "Queue likely" if len(found) >= 4 else "Uncertain"
-        return camera_result(cid, stamp, {"towards_jb": state}, [], "glare")
     if night and cid == "4703" and detect_onnx_format(sess) == "yolox":
         found = bridge_night(img, found, rider_crops(sess, img))
-    for d, box, _, cls in found:
-        target = bikes if cls == 3 else road
-        target[d].append(tuple(float(z) / 2.5 for z in box))
-    statuses = {d: lane_status(img, cid, d, road[d], night) for d in lanes}
-    # Keep historical object counts intact. Status now describes non-bike traffic.
-    result = camera_result(cid, stamp, statuses, [(d, cls) for d, _, _, cls in found])
+
+    counts = {label: 0 for label in VEHICLE_CLASSES.values()}
+    for _, _, _, cls in found:
+        counts[VEHICLE_CLASSES[cls]] += 1
+
+    dir_counts = {d: sum(1 for fd, _, _, _ in found if fd == d) for d in lanes}
+    statuses = {d: traffic_level(dir_counts[d], 20, 45) for d in lanes}
+    result = dict(
+        camera_id=cid,
+        label=LABELS[cid],
+        timestamp=stamp,
+        count_quality="available",
+        total_vehicles=len(found),
+        counts=counts,
+    )
     for d in lanes:
-        result[d + "_bike_status"] = bike_status(img, cid, d, bikes[d], road[d], night)
+        result[d] = dir_counts[d]
+        result[d + "_status"] = statuses[d]
     return result
 
 
 def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     rows = [analyze_camera(sess, cam, save_samples_dir) for cam in cameras if cam.get("camera_id") in LANES]
-    group = dict(cameras=rows, schema=2, total_vehicles=None, weighted_load=None, counts=None,
-                 towards_jb_count_reason=next((c["count_quality"] for c in rows if c["count_quality"] != "available"), None))
-    for d in DIRECTIONS:
-        views = [c for c in rows if d in c]
-        states = [c[d + "_status"] for c in views]
-        group[d] = None
-        if views and all(s in COUNTABLE for s in states):
-            group[d] = sum(c[d] for c in views)
-            status = max(states, key=COUNTABLE.index)
-        else:
-            status = "Queue likely" if "Queue likely" in states else "Uncertain"
-        group[d + "_status"] = status
-    useful = any(c.get(d) is not None or c.get(d + "_status") == "Queue likely"
-                 for c in rows for d in DIRECTIONS)
-    group["status"] = "Partial" if useful else "Unavailable"
-    if all(group[d] is not None for d in DIRECTIONS):
-        counts = {name: sum(c["counts"][name] for c in rows) for name in VEHICLE_CLASSES.values()}
-        group.update(status=max((group[d + "_status"] for d in DIRECTIONS), key=COUNTABLE.index),
-                     total_vehicles=sum(counts.values()), counts=counts,
-                     weighted_load=counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"]))
-    return group
+    ok_rows = [c for c in rows if isinstance(c.get("counts"), dict)]
+    if not ok_rows:
+        return dict(
+            cameras=rows, schema=2, status="Unavailable", total_vehicles=None,
+            weighted_load=None, counts=None, towards_jb=None, towards_sg=None,
+            towards_jb_status="Unavailable", towards_sg_status="Unavailable",
+            towards_jb_count_reason=None,
+        )
+    counts = {name: sum(int(c["counts"].get(name) or 0) for c in ok_rows) for name in VEHICLE_CLASSES.values()}
+    towards_jb = sum(int(c.get("towards_jb") or 0) for c in ok_rows if isinstance(c.get("towards_jb"), int))
+    towards_sg = sum(int(c.get("towards_sg") or 0) for c in ok_rows if isinstance(c.get("towards_sg"), int))
+    total = sum(counts.values())
+    weighted = counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"])
+    return dict(
+        cameras=rows,
+        schema=2,
+        total_vehicles=total,
+        weighted_load=weighted,
+        counts=counts,
+        towards_jb_count_reason=None,
+        towards_jb=towards_jb,
+        towards_jb_status=traffic_level(towards_jb, 20, 45),
+        towards_sg=towards_sg,
+        towards_sg_status=traffic_level(towards_sg, 20, 45),
+        status=traffic_level(total, 30, 65),
+    )
 
 
 def compute_hourly_averages(snapshots: list[dict]) -> dict:

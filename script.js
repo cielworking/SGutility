@@ -1516,23 +1516,9 @@ function updateTravelBriefing(force = false) {
 
     const loc = checkpointTraffic?.[key];
     const roadEl = document.querySelector(`[data-briefing-road="${key}"]`);
-    if (roadEl && loc && checkpointTraffic.schema === 2) {
-      roadEl.innerHTML = laneReadings(loc, { compact: true }) + ` <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
-      return;
-    }
     if (roadEl && loc) {
-      const notice = outboundCountNotice(loc, key);
-      const status = escapeHtml(loc.status || "Smooth");
-      const toJb = escapeHtml(laneCue(loc.towards_jb_status, loc.towards_jb) || "—");
-      const toSg = escapeHtml(laneCue(loc.towards_sg_status, loc.towards_sg) || "—");
-      const jbSt = escapeHtml(loc.towards_jb_status || "Smooth");
-      const sgSt = escapeHtml(loc.towards_sg_status || "Smooth");
-      const detail = key === "woodlands"
-        ? `Towards JB: ${toJb} (${jbSt}). Towards SG: ${escapeHtml(woodlandsInboundText(loc))}.`
-        : notice
-        ? `Towards JB: ${escapeHtml(notice)}. Towards SG: ${toSg} (${sgSt}).`
-        : `Traffic (${status}) across ${escapeHtml(road)} - ${toJb} towards JB (${jbSt}) and ${toSg} into Singapore (${sgSt}).`;
-      roadEl.innerHTML = `${detail} ${escapeHtml(analyzedFrameLabel(loc))}. Road camera density only, not customs queue. <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
+      roadEl.innerHTML = simpleSummaryHtml(loc, label) + ` <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
+      return;
     }
   });
 
@@ -1731,6 +1717,70 @@ function laneReadings(group, { compact = false, title = "Traffic estimates" } = 
   return `${header}<span class="lane-cameras">${blocks}</span>`;
 }
 
+function trafficLevel(count, lowMax = 20, medMax = 45) {
+  if (!Number.isSafeInteger(count) || count < 0) return "Unavailable";
+  if (count <= lowMax) return "Low";
+  if (count <= medMax) return "Medium";
+  return "Heavy";
+}
+
+function summarizeCheckpoint(loc) {
+  const cams = Array.isArray(loc?.cameras) ? loc.cameras : [];
+  const okCams = cams.filter(c => c && typeof c.counts === "object" && c.counts);
+  let jb = null;
+  let sg = null;
+  if (Number.isSafeInteger(loc?.towards_jb) && Number.isSafeInteger(loc?.towards_sg)) {
+    jb = loc.towards_jb;
+    sg = loc.towards_sg;
+  } else if (okCams.length) {
+    jb = okCams.reduce((n, c) => n + (Number.isSafeInteger(c.towards_jb) ? c.towards_jb : 0), 0);
+    sg = okCams.reduce((n, c) => n + (Number.isSafeInteger(c.towards_sg) ? c.towards_sg : 0), 0);
+  }
+  const counts = loc?.counts && typeof loc.counts === "object"
+    ? loc.counts
+    : okCams.length
+      ? {
+          car: okCams.reduce((n, c) => n + Number(c.counts.car || 0), 0),
+          motorcycle: okCams.reduce((n, c) => n + Number(c.counts.motorcycle || 0), 0),
+          bus: okCams.reduce((n, c) => n + Number(c.counts.bus || 0), 0),
+          truck: okCams.reduce((n, c) => n + Number(c.counts.truck || 0), 0),
+        }
+      : null;
+  let vehicles = null;
+  let bikes = null;
+  let total = null;
+  if (counts) {
+    vehicles = Number(counts.car || 0) + Number(counts.bus || 0) + Number(counts.truck || 0);
+    bikes = Number(counts.motorcycle || 0);
+    total = vehicles + bikes;
+  } else if (jb !== null && sg !== null) {
+    vehicles = jb + sg;
+    total = jb + sg;
+  }
+  return { jb, sg, vehicles, bikes, total, level: total !== null ? trafficLevel(total, 30, 65) : "Unavailable" };
+}
+
+function simpleSummaryHtml(loc, title) {
+  const s = summarizeCheckpoint(loc);
+  if (s.total === null) {
+    return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong><span class="ai-status-pill">Updating</span></div>`;
+  }
+  const slug = s.level.toLowerCase();
+  const stamp = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
+  const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
+  const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
+  return `<div class="ai-traffic-head">
+      <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· ${escapeHtml(clock)}</span></div>
+      <span class="ai-status-pill is-${slug}">${s.level}</span>
+    </div>
+    <div class="ai-traffic-stats">
+      <span><strong>Towards JB:</strong> ${fmt(s.jb)}</span>
+      <span><strong>Towards SG:</strong> ${fmt(s.sg)}</span>
+      <span><strong>Est. vehicles:</strong> ${fmt(s.vehicles)}</span>
+      <span><strong>Est. bikes:</strong> ${fmt(s.bikes)}</span>
+    </div>`;
+}
+
 function renderTravelAdvisor() {
   updateTravelBriefing();
   const advisor = document.querySelector("[data-travel-advisor]");
@@ -1738,92 +1788,43 @@ function renderTravelAdvisor() {
   const w = checkpointTraffic.woodlands;
   const t = checkpointTraffic.tuas;
   if (!w || !t) return;
-
-  if (checkpointTraffic.schema === 2) {
-    const now = Date.now();
-    const freshness = travelAdvisorFreshness(w, t, now);
-    const wNotice = outboundCountNotice(w, "woodlands");
-    const tNotice = outboundCountNotice(t, "tuas");
-    const countable = s => s === "Smooth" || s === "Moderate" || s === "Heavy";
-    const groupJbClear = g => countable(g.towards_jb_status) && Number.isSafeInteger(g.towards_jb) &&
-      (g.cameras || []).filter(c => "towards_jb_status" in c).every(c => countable(c.towards_jb_status));
-    const canCompare = navigator.onLine !== false && !travelAdvisorReconnecting && !freshness.reason &&
-      !wNotice && !tNotice && groupJbClear(w) && groupJbClear(t);
-    const wJb = Number(w.towards_jb || 0);
-    const tJb = Number(t.towards_jb || 0);
-    const jbRec = tJb < wJb ? "Tuas Second Link" : wJb < tJb ? "Woodlands Causeway" : "Tie — check both cameras";
-    const headline = canCompare
-      ? `Lighter to JB now: ${jbRec} (${roughCount(Math.min(wJb, tJb))} vs ${roughCount(Math.max(wJb, tJb))} est.)`
-      : "Live checkpoint comparison";
-    const wClass = canCompare && wJb < tJb ? " is-recommended" : "";
-    const tClass = canCompare && tJb < wJb ? " is-recommended" : "";
-    advisor.innerHTML = `<div class="ai-traffic-head"><div><span class="ai-traffic-kicker">Which Crossing Now? · Approach Cameras</span><strong>${escapeHtml(headline)}</strong></div></div>` +
-      '<div class="travel-advisor-grid">' +
-      [["woodlands", w, "Woodlands", wClass], ["tuas", t, "Tuas", tClass]].map(([key, group, title, cls]) =>
-        `<div class="travel-route-box${cls}"><div>${laneReadings(group, { title })}</div>
-         <span class="travel-route-weather" data-advisor-weather="${key}">${advisorWeatherLine(key, "")}</span>
-         <a class="detail-link" href="/${key}-checkpoint.html">All ${title} cameras →</a></div>`
-      ).join("") + '</div><p class="ai-traffic-disclaimer">Approximate counts from public approach cameras only. Indoor immigration queues may differ.</p>';
-    return;
+  const ws = summarizeCheckpoint(w);
+  const ts = summarizeCheckpoint(t);
+  let headline = "Live traffic estimate (Low / Medium / Heavy)";
+  let wClass = "";
+  let tClass = "";
+  if (ws.jb !== null && ts.jb !== null) {
+    if (ts.jb < ws.jb) {
+      headline = `Lighter to JB: Tuas (${roughCount(ts.jb)} vs ${roughCount(ws.jb)})`;
+      tClass = " is-recommended";
+    } else if (ws.jb < ts.jb) {
+      headline = `Lighter to JB: Woodlands (${roughCount(ws.jb)} vs ${roughCount(ts.jb)})`;
+      wClass = " is-recommended";
+    } else {
+      headline = `Similar traffic to JB (${roughCount(ws.jb)} each)`;
+    }
   }
-  const wJb = Number(w.towards_jb || 0);
-  const tJb = Number(t.towards_jb || 0);
-  const wNotice = outboundCountNotice(w, "woodlands");
-  const tNotice = outboundCountNotice(t, "tuas");
-  const now = Date.now();
-  const freshness = travelAdvisorFreshness(w, t, now);
-  const reason = navigator.onLine === false ? "you’re offline" :
-    travelAdvisorReconnecting ? "checking for fresh camera readings" : freshness.reason;
-  const canCompare = !reason && !wNotice && !tNotice &&
-    Number.isFinite(w.towards_jb) && Number.isFinite(t.towards_jb);
-  const jbRec = tJb < wJb ? "Tuas Second Link" : wJb < tJb ? "Woodlands Causeway" : "Tie - check both cameras";
-  const headline = canCompare ? `Lighter SG → JB approach now: ${jbRec}` :
-    `No crossing recommendation: ${reason || "check both cameras"}`;
-  const wClass = canCompare && wJb < tJb ? " is-recommended" : "";
-  const tClass = canCompare && tJb < wJb ? " is-recommended" : "";
-  const readingLabel = canCompare ? "Status" : "Last recorded status";
-  clearTimeout(travelAdvisorExpiry);
-  if (canCompare) {
-    travelAdvisorExpiry = setTimeout(renderTravelAdvisor, freshness.expires - now);
-  }
-  const density = (loc, notice) => notice ? "Partial reading" : escapeHtml(loc.status || "—");
-  const outbound = (loc, notice) => notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${escapeHtml(laneCue(loc.towards_jb_status, loc.towards_jb) || "—")})`;
-
-  const nextAdv = canCompare ? formatNextAiScan(checkpointTraffic.last_updated, 15) : "";
-
   const prevWWeather = advisor.querySelector('[data-advisor-weather="woodlands"]')?.textContent || "2hr outlook: partly cloudy · North PSI Good";
   const prevTWeather = advisor.querySelector('[data-advisor-weather="tuas"]')?.textContent || "2hr outlook: partly cloudy · West PSI Good";
-  const wWeatherLine = advisorWeatherLine("woodlands", prevWWeather);
-  const tWeatherLine = advisorWeatherLine("tuas", prevTWeather);
-
-  advisor.innerHTML = `
-    <div class="ai-traffic-head">
+  advisor.innerHTML = `<div class="ai-traffic-head">
       <div>
-        <span class="ai-traffic-kicker">AI Crossing Advisor · Towards JB &amp; Return</span>
+        <span class="ai-traffic-kicker">Which Crossing Now? · Rough Estimate</span>
         <strong>${escapeHtml(headline)}</strong>
       </div>
-      <span class="ai-traffic-time">${nextAdv ? `Next AI scan ~${escapeHtml(nextAdv)}` : ""}</span>
     </div>
     <div class="travel-advisor-grid">
       <div class="travel-route-box${wClass}">
-        <strong>Woodlands Causeway (Cam 2701 &amp; 2702)</strong>
-        <span>${readingLabel}: <strong>${escapeHtml(w.status || "Unknown")}</strong></span>
-        <span>Towards JB: ${outbound(w, wNotice)} · Towards SG: ${escapeHtml(woodlandsInboundText(w))}</span>
-        <span class="ai-traffic-time">${escapeHtml(analyzedFrameLabel(w))}</span>
-        <span class="travel-route-weather" data-advisor-weather="woodlands">${escapeHtml(wWeatherLine)}</span>
+        ${simpleSummaryHtml(w, "Woodlands")}
+        <span class="travel-route-weather" data-advisor-weather="woodlands">${escapeHtml(advisorWeatherLine("woodlands", prevWWeather))}</span>
         <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
       </div>
       <div class="travel-route-box${tClass}">
-        <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
-        <span>${readingLabel}: <strong>${density(t, tNotice)}</strong></span>
-        <span>Towards JB: ${outbound(t, tNotice)} · Towards SG: ${escapeHtml(t.towards_sg_status || "—")} (${escapeHtml(laneCue(t.towards_sg_status, t.towards_sg) || "—")})</span>
-        <span class="ai-traffic-time">${escapeHtml(analyzedFrameLabel(t))}</span>
-        <span class="travel-route-weather" data-advisor-weather="tuas">${escapeHtml(tWeatherLine)}</span>
+        ${simpleSummaryHtml(t, "Tuas")}
+        <span class="travel-route-weather" data-advisor-weather="tuas">${escapeHtml(advisorWeatherLine("tuas", prevTWeather))}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">LTA cameras show approach roads only. Immigration waits may differ.</p>
-  `;
+    <p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>`;
 }
 
 function initTravelAdvisorFreshness() {
@@ -1855,82 +1856,30 @@ function renderLegacyCheckpointPanels() {
     const loc = checkpointTraffic?.[key];
     if (!loc) return;
     panel.hidden = false;
-    if (checkpointTraffic.schema === 2) {
-      panel.innerHTML = '<strong>Traffic by camera</strong><div>' + laneReadings(loc) +
-        '</div><p class="ai-traffic-disclaimer">Approximate visible vehicle counts from public LTA cameras. Times in SGT.</p>';
-      return;
-    }
-    const notice = outboundCountNotice(loc, key);
-    const status = notice ? "Partial reading" : String(loc.status || "Unknown");
-    const inbound = key === "woodlands" ? escapeHtml(woodlandsInboundText(loc)) :
-      `${escapeHtml(loc.towards_sg_status || "—")} (${escapeHtml(laneCue(loc.towards_sg_status, loc.towards_sg) || "—")})`;
-    const slug = status.toLowerCase().replace(/[^a-z]+/g, "-") || "unknown";
-    const camIds = (loc.cameras || []).map(c => c.camera_id).filter(Boolean).join(" & ");
-    const camLabel = camIds ? ` (Cam ${escapeHtml(camIds)})` : "";
-    const camTs = (loc.cameras || []).find(c => c.timestamp)?.timestamp || checkpointTraffic.last_updated;
-    const nextScan = formatNextAiScan(checkpointTraffic.last_updated || camTs, 15);
-    const nextScanTxt = nextScan ? ` · Next scan ~${escapeHtml(nextScan)}` : "";
-    panel.innerHTML = `
-      <div class="ai-traffic-head">
-        <div>
-          <span class="ai-traffic-kicker">AI traffic density${camLabel}</span>
-          <strong>${escapeHtml(status)}</strong>
-          <span class="ai-traffic-time"> · ${escapeHtml(analyzedFrameLabel(loc))}${nextScanTxt}</span>
-        </div>
-        <span class="ai-status-pill is-${escapeHtml(slug)}">${escapeHtml(status)}</span>
-      </div>
-      <div class="ai-traffic-stats">
-        <span><strong>Towards JB:</strong> ${notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${escapeHtml(laneCue(loc.towards_jb_status, loc.towards_jb) || "—")})`}</span>
-        <span><strong>Towards SG:</strong> ${inbound}</span>
-      </div>
-      <p class="ai-traffic-disclaimer">LTA cameras show approach roads only. Immigration waits may differ.</p>
-    `;
+    const title = key === "woodlands" ? "Woodlands Checkpoint" : "Tuas Checkpoint";
+    panel.innerHTML = simpleSummaryHtml(loc, title) +
+      '<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>';
   });
-
 }
 
 function renderCheckpointAi() {
   renderLegacyCheckpointPanels();
-  const now = Date.now();
   document.querySelectorAll("[data-reading-id]").forEach(panel => {
-    const view = panel.closest(".camera-view");
-    view.querySelector(".camera-photo-time").hidden = false;
-    const group = checkpointTraffic[panel.dataset.checkpointAi];
-    const cam = group?.cameras?.find(item => String(item.camera_id) === panel.dataset.readingId);
-    if (!cam) {
-      panel.innerHTML = `<span class="camera-clock"></span><span class="lane-row"><span>Traffic</span><strong data-status="Unavailable">Unavailable</strong></span>`;
-      return;
-    }
-    const { lanes } = cameraReading(cam, false, now);
-    if (!lanes) {
-      panel.innerHTML = `<span class="camera-clock"></span><span class="lane-row"><span>Traffic</span><strong data-status="Unavailable">Unavailable</strong><span class="lane-count">No current estimate</span></span>`;
-      return;
-    }
-    panel.innerHTML = `<span class="camera-clock" data-stamp="${escapeHtml(cam.timestamp)}"></span>
-      ${lanes}`;
-    updateCameraTimes(view);
+    panel.innerHTML = "";
+    panel.hidden = true;
   });
   renderTravelAdvisor();
 }
 
 function renderGlance() {
   if (!document.querySelector("[data-glance]")) return;
-  const woodlands = checkpointData.woodlands?.length || 0;
-  const tuas = checkpointData.tuas?.length || 0;
-  const wLoc = checkpointTraffic?.woodlands;
-  const tLoc = checkpointTraffic?.tuas;
-  const wLabel = woodlands
-    ? (wLoc?.status ? `${woodlands} cams · ${wLoc.status}` : `${woodlands} cams live`)
-    : (wLoc?.status ? `${wLoc.status}` : "Check live");
-  const tLabel = outboundCountNotice(tLoc, "tuas") && tLoc ? "Tuas outbound count unavailable" : tuas
-    ? (tLoc?.status ? `${tuas} cams · ${tLoc.status}` : `${tuas} cams live`)
-    : (tLoc?.status ? tLoc.status : "Check live");
-  const outbound = loc => loc.cameras.map(cam => {
-    const age = Date.now() - Date.parse(cam.timestamp);
-    return cam.camera_id + " JB " + (age >= 0 && age < MAX_ADVISOR_FRAME_AGE_MS ? cam.towards_jb_status : "Uncertain");
-  }).join(" · ") || "Check cameras";
-  setGlance("woodlands", checkpointTraffic?.schema === 2 ? outbound(wLoc) : wLabel);
-  setGlance("tuas", checkpointTraffic?.schema === 2 ? outbound(tLoc) : tLabel);
+  const wSum = summarizeCheckpoint(checkpointTraffic?.woodlands);
+  const tSum = summarizeCheckpoint(checkpointTraffic?.tuas);
+  const fmtGlance = s => s.total !== null
+    ? `${s.level} (${s.jb !== null ? roughCount(s.jb) : roughCount(s.total)} JB)`
+    : "Check live";
+  setGlance("woodlands", fmtGlance(wSum));
+  setGlance("tuas", fmtGlance(tSum));
 
   const ron95 = (petrolPrices.brands || []).map(brand => {
     const match = String(brand.ron95 || "").match(/(\d+\.\d+)/);

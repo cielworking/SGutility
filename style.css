@@ -3714,12 +3714,14 @@ select.fuel-selector,
   font-weight: 700;
 }
 
-.ai-status-pill.is-smooth {
+.ai-status-pill.is-smooth,
+.ai-status-pill.is-low {
   background: rgba(22, 163, 74, 0.14);
   color: #15803d;
 }
 
-.ai-status-pill.is-moderate {
+.ai-status-pill.is-moderate,
+.ai-status-pill.is-medium {
   background: rgba(217, 119, 6, 0.16);
   color: #b45309;
 }
@@ -3729,8 +3731,10 @@ select.fuel-selector,
   color: #b91c1c;
 }
 
-:root[data-theme="dark"] .ai-status-pill.is-smooth { color: #86efac; }
-:root[data-theme="dark"] .ai-status-pill.is-moderate { color: #fcd34d; }
+:root[data-theme="dark"] .ai-status-pill.is-smooth,
+:root[data-theme="dark"] .ai-status-pill.is-low { color: #86efac; }
+:root[data-theme="dark"] .ai-status-pill.is-moderate,
+:root[data-theme="dark"] .ai-status-pill.is-medium { color: #fcd34d; }
 :root[data-theme="dark"] .ai-status-pill.is-heavy { color: #fca5a5; }
 
 .ai-traffic-stats {
