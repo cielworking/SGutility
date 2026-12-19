@@ -654,14 +654,18 @@ def lane_pixels(img, cid, direction, night):
     return gray, mask, axis, bins
 
 
-def persistent_lights(gray, mask, axis, bins, threshold):
+def light_fractions(gray, mask, axis, bins):
     """Require broad lane coverage and a dark control patch outside the approach."""
     import numpy as np
     if np.median(gray[30:130, 300:400]) >= 150:
-        return False
+        return np.zeros(len(bins) - 1)
     area = np.histogram(axis[mask], bins)[0]
     bright = np.histogram(axis[mask & (gray >= 205)], bins)[0]
-    return (bright / np.maximum(area, 1) >= threshold).sum() >= 6
+    return bright / np.maximum(area, 1)
+
+
+def persistent_lights(gray, mask, axis, bins, threshold):
+    return (light_fractions(gray, mask, axis, bins) >= threshold).sum() >= 6
 
 
 def sustained_glare(img):
@@ -678,12 +682,18 @@ def lane_status(img, cid, direction, boxes, night):
         return "Uncertain"
 
     # Union coverage in eight longitudinal bands, independent of duplicate boxes.
+    stream = False
     if night:
-        sustained = persistent_lights(gray, mask, axis, bins, .035)
+        fractions = light_fractions(gray, mask, axis, bins)
+        sustained = (fractions >= .035).sum() >= 6
         lights = np.histogram(axis[mask & (gray > 240)], bins)[0]
         if cid == "4703":
             # On wet pavement a few large reflections can span several bands.
-            if sustained and len(boxes) < 10:
+            # Ignore the distant merge. Require four consecutive lit sections
+            # plus independent detections before raising the SG floor to Moderate.
+            if direction == "towards_sg" and len(boxes) >= 7:
+                stream = any(all(fractions[i:i+4] >= .03) for i in range(1, 5))
+            if sustained and len(boxes) < 10 and not stream:
                 return "Queue likely"
         elif (lights >= 25).sum() >= 6:
             return "Heavy" if sustained and len(boxes) >= 30 else "Queue likely"
@@ -699,7 +709,7 @@ def lane_status(img, cid, direction, boxes, night):
     # Long trucks span several sections even on a freely moving bridge.
     if dense >= 5 and len(boxes) >= 16:
         return "Heavy"
-    return "Moderate" if dense >= 3 and len(boxes) >= 8 else "Smooth"
+    return "Moderate" if stream or (dense >= 3 and len(boxes) >= 8) else "Smooth"
 
 
 def camera_result(cid, stamp, statuses, found, reason=None):

@@ -124,7 +124,7 @@ def outbound_count_notice(loc, key):
                     for c in (alternate, cam)
                 )
                 if captured.tzinfo and blocked.tzinfo and captured == blocked:
-                    return f"{glare_notice} on Cam 4713. Cam 4703 only: {count} detected towards JB"
+                    return f"{glare_notice} on Cam 4713. Cam 4703 only: {lane_range(alternate.get('towards_jb_status', 'Smooth'), count)} towards JB"
             except ValueError:
                 pass
         return glare_notice
@@ -145,8 +145,44 @@ def woodlands_inbound_text(loc):
     if type(count) is not int or count < 0:
         return "Reading unavailable"
     status = loc.get("towards_sg_status") or "Unknown"
-    warning = "; dense queues can be undercounted" if status == "Heavy" else ""
-    return f"{status} ({count} detected{warning})"
+    estimate = lane_range(status, count)
+    return f"{status} ({estimate})" if estimate else status
+
+
+def lane_range(status, count):
+    """Coverage sets a floor when dense traffic obscures individual vehicles."""
+    if status not in ("Smooth", "Moderate", "Heavy") or type(count) is not int or not 0 <= count < 2**53:
+        return ""
+    if status == "Heavy" or count >= 50:
+        return "50+ est."
+    return "~15–40 est." if status == "Moderate" or count >= 15 else "<15 est."
+
+
+def lane_estimate(loc, key):
+    return html.escape(lane_range(loc.get(key + "_status"), loc.get(key)) or "—")
+
+
+def lane_rows(cam):
+    rows = []
+    reason = {"glare": "Camera glare", "contraflow": "Contraflow"}.get(cam.get("count_quality"))
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(cam["timestamp"].replace("Z", "+00:00"))
+        if not 0 <= age.total_seconds() < 1800:
+            return []
+    except (KeyError, AttributeError, ValueError, TypeError):
+        return []
+    for key, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
+        if key + "_status" not in cam:
+            continue
+        state = cam[key + "_status"]
+        estimate = "" if reason else lane_range(state, cam.get(key))
+        if not estimate and state not in ("Queue likely", "Partial", "Unavailable"):
+            state = "Uncertain"
+        count = f'<span class="lane-count">{html.escape(estimate)}</span>' if estimate else ""
+        rows.append(f'<span class="lane-row"><span>{direction}</span> <strong data-status="{state}">{state}</strong>{count}</span>')
+    if reason:
+        rows.append(f'<span class="lane-meta">{reason}</span>')
+    return rows
 
 
 def analyzed_frame_label(loc):
@@ -170,11 +206,7 @@ def saved_lanes(group):
         label = html.escape(str(cam.get("label") or ""))
         camera = "Camera " + html.escape(str(cam.get("camera_id", "")))
         name = f'<strong>{label}</strong> <span class="lane-meta">{camera}</span>' if label else f"<strong>{camera}</strong>"
-        rows = []
-        for key, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
-            if key + "_status" in cam:
-                state = html.escape(str(cam[key + "_status"] or "Uncertain"))
-                rows.append(f'<span class="lane-row"><span>{direction}</span> <strong data-status="{state}">{state}</strong></span>')
+        rows = lane_rows(cam)
         lines.append(f'<span class="lane-camera"><span class="lane-name">{name}</span>'
                      f'<span class="lane-meta">{clock}</span>{"".join(rows) or "No reading"}</span>')
     if not lines:
@@ -198,8 +230,6 @@ def render_checkpoint_ai(traffic, location_key):
     cars = int(counts.get("car") or 0)
     motos = int(counts.get("motorcycle") or 0)
     heavy = int(counts.get("bus") or 0) + int(counts.get("truck") or 0)
-    to_jb = int(loc.get("towards_jb") or 0)
-    to_sg = int(loc.get("towards_sg") or 0)
     jb_status = html.escape(str(loc.get("towards_jb_status") or "—"))
     sg_status = html.escape(str(loc.get("towards_sg_status") or "—"))
     total = int(loc.get("total_vehicles") or 0)
@@ -230,9 +260,9 @@ def render_checkpoint_ai(traffic, location_key):
             return f"~{(n // 10) * 10}+"
         return f"~{(n // 20) * 20}+"
 
-    inbound = html.escape(woodlands_inbound_text(loc)) if location_key == "woodlands" else f"{sg_status} ({rough(to_sg)})"
+    inbound = html.escape(woodlands_inbound_text(loc)) if location_key == "woodlands" else f"{sg_status} ({lane_estimate(loc, 'towards_sg')})"
     status_count = html.escape(status) if hide_total else f"{html.escape(status)} ({rough(total)} est.)"
-    outbound = html.escape(notice) if notice else f"{jb_status} ({rough(to_jb)})"
+    outbound = html.escape(notice) if notice else f"{jb_status} ({lane_estimate(loc, 'towards_jb')})"
     mix = "" if hide_total else (
         f"<span><strong>Est. mix:</strong> {rough(cars)} cars · {rough(motos)} bikes · {rough(heavy)} buses/trucks</span>"
     )
@@ -321,9 +351,7 @@ def render_travel_briefing(checkpoints, traffic, weather):
         cam_time = short_clock_sgt(cams[0].get("timestamp") if cams else (checkpoints or {}).get("last_updated"))
         loc_t = (traffic or {}).get(loc_key) or {}
         notice = outbound_count_notice(loc_t, loc_key)
-        to_jb = int(loc_t.get("towards_jb") or 0)
-        to_sg = int(loc_t.get("towards_sg") or 0)
-        total = int(loc_t.get("total_vehicles") or 0)
+        to_jb, to_sg = lane_estimate(loc_t, "towards_jb"), lane_estimate(loc_t, "towards_sg")
         status = html.escape(str(loc_t.get("status") or "Smooth"))
         jb_st = html.escape(str(loc_t.get("towards_jb_status") or "Smooth"))
         sg_st = html.escape(str(loc_t.get("towards_sg_status") or "Smooth"))
@@ -342,7 +370,7 @@ def render_travel_briefing(checkpoints, traffic, weather):
         elif notice:
             road_detail = f"Towards JB: {html.escape(notice)}. Towards SG: {to_sg} ({sg_st})."
         else:
-            road_detail = f"AI estimates <strong>{total} visible vehicles</strong> ({status}) across {html.escape(approach_road)} - {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st})."
+            road_detail = f"Traffic ({status}) across {html.escape(approach_road)} - {to_jb} towards JB ({jb_st}) and {to_sg} into Singapore ({sg_st})."
         analyzed = "" if (traffic or {}).get("schema") == 2 else " " + html.escape(analyzed_frame_label(loc_t)) + "."
         return f"""<article class="cp-briefing-card" data-briefing-card="{loc_key}">
           <h3>{html.escape(title)}</h3>
@@ -428,11 +456,7 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
         estimates = ""
         if cid in ids[:2]:
             cam = readings.get(cid, {})
-            rows = []
-            for d, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
-                if d + "_status" in cam:
-                    state = html.escape(str(cam[d + "_status"] or "Uncertain"))
-                    rows.append(f'<span class="lane-row"><span>{direction}</span> <strong data-status="{state}">{state}</strong></span>')
+            rows = lane_rows(cam)
             saved = "Traffic unavailable"
             if rows and cam.get("timestamp"):
                 saved = f'Last recorded {timestamp(cam["timestamp"])}'
@@ -457,7 +481,7 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
   <details class="camera-guide"><summary>Lane guide</summary><p>{guide}</p></details>
 </article>""")
     return ('<div class="camera-views">' + "\n".join(cards) + '</div>'
-            '<p class="camera-footnote">Only visible vehicles are counted. Times in SGT.</p>')
+            '<p class="camera-footnote">Rough visual estimate from visible LTA CCTV. Times in SGT.</p>')
 
 
 def render_travel_advisor(traffic, weather=None):
@@ -491,7 +515,7 @@ def render_travel_advisor(traffic, weather=None):
         return "Partial reading" if notice else f'{html.escape(str(loc.get("status") or "—"))} ({rough(loc.get("total_vehicles"))} est.)'
 
     def outbound(loc, notice):
-        return html.escape(notice) if notice else f'{html.escape(str(loc.get("towards_jb_status") or "—"))} ({rough(loc.get("towards_jb"))})'
+        return html.escape(notice) if notice else f'{html.escape(str(loc.get("towards_jb_status") or "—"))} ({lane_estimate(loc, "towards_jb")})'
 
     sg_rain = ((weather or {}).get("sg_rain") or {}).get("data") or {}
     forecasts = {
@@ -526,7 +550,7 @@ def render_travel_advisor(traffic, weather=None):
       <div class="travel-route-box">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
         <span>Last recorded status: <strong>{density(t, t_notice)}</strong></span>
-        <span>Towards JB: {outbound(t, t_notice)} · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({rough(t.get("towards_sg"))})</span>
+        <span>Towards JB: {outbound(t, t_notice)} · Towards SG: {html.escape(str(t.get("towards_sg_status") or "—"))} ({lane_estimate(t, "towards_sg")})</span>
         <span class="ai-traffic-time">{html.escape(analyzed_frame_label(t))}</span>
         <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: {t_fc} · West {html.escape(t_psi_str)}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>

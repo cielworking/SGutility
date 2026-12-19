@@ -1441,7 +1441,7 @@ function outboundCountNotice(loc, key) {
     if (alternate?.count_quality === "available" && timezone.test(alternate.timestamp || "") &&
         timezone.test(cam?.timestamp || "") && Number.isFinite(captured) && captured === blocked &&
         Number.isInteger(count) && count > 0) {
-      return `${glareNotice} on Cam 4713. Cam 4703 only: ${count} detected towards JB`;
+      return `${glareNotice} on Cam 4713. Cam 4703 only: ${laneRange(alternate.towards_jb_status || "Smooth", count)} towards JB`;
     }
     return glareNotice;
   }
@@ -1457,8 +1457,15 @@ function woodlandsInboundText(loc) {
   const count = loc.towards_sg;
   if (!Number.isInteger(count) || count < 0) return "Reading unavailable";
   const status = loc.towards_sg_status || "Unknown";
-  const warning = status === "Heavy" ? "; dense queues can be undercounted" : "";
-  return `${status} (${count} detected${warning})`;
+  const estimate = laneRange(status, count);
+  return estimate ? `${status} (${estimate})` : status;
+}
+
+// Keep in sync with lane_range in render-static-pages.py.
+function laneRange(status, count) {
+  if (!["Smooth", "Moderate", "Heavy"].includes(status) || !Number.isSafeInteger(count) || count < 0) return "";
+  if (status === "Heavy" || count >= 50) return "50+ est.";
+  return status === "Moderate" || count >= 15 ? "~15–40 est." : "<15 est.";
 }
 
 function analyzedFrameLabel(loc) {
@@ -1496,18 +1503,17 @@ function updateTravelBriefing(force = false) {
       return;
     }
     if (roadEl && loc) {
-      const total = Number(loc.total_vehicles || 0);
       const notice = outboundCountNotice(loc, key);
       const status = escapeHtml(loc.status || "Smooth");
-      const toJb = Number(loc.towards_jb || 0);
-      const toSg = Number(loc.towards_sg || 0);
+      const toJb = escapeHtml(laneRange(loc.towards_jb_status, loc.towards_jb) || "—");
+      const toSg = escapeHtml(laneRange(loc.towards_sg_status, loc.towards_sg) || "—");
       const jbSt = escapeHtml(loc.towards_jb_status || "Smooth");
       const sgSt = escapeHtml(loc.towards_sg_status || "Smooth");
       const detail = key === "woodlands"
         ? `Towards JB: ${toJb} (${jbSt}). Towards SG: ${escapeHtml(woodlandsInboundText(loc))}.`
         : notice
         ? `Towards JB: ${escapeHtml(notice)}. Towards SG: ${toSg} (${sgSt}).`
-        : `AI estimates <strong>${total} visible vehicles</strong> (${status}) across ${escapeHtml(road)} - ${toJb} towards JB (${jbSt}) and ${toSg} into Singapore (${sgSt}).`;
+        : `Traffic (${status}) across ${escapeHtml(road)} - ${toJb} towards JB (${jbSt}) and ${toSg} into Singapore (${sgSt}).`;
       roadEl.innerHTML = `${detail} ${escapeHtml(analyzedFrameLabel(loc))}. Road camera density only, not customs queue. <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">Google Maps Live Traffic →</a>`;
     }
   });
@@ -1657,11 +1663,9 @@ function cameraReading(cam, compact, now) {
   const clock = fresh ? "As of " + shortClockSgt(cam.timestamp) + " SGT" : "Out of date";
   const lanes = fresh && ["towards_jb", "towards_sg"].filter(d => d + "_status" in cam).map(d => {
     const state = cam[d + "_status"];
-    const known = ["Smooth", "Moderate", "Heavy"].includes(state) &&
-      Number.isSafeInteger(cam[d]) && cam[d] >= 0;
-    const status = known || ["Queue likely", "Partial", "Unavailable"].includes(state) ? state : "Uncertain";
-    const count = known && !compact
-      ? `<span class="lane-count">${cam[d]} detected</span>` : "";
+    const estimate = ["glare", "contraflow"].includes(cam.count_quality) ? "" : laneRange(state, cam[d]);
+    const status = estimate || ["Queue likely", "Partial", "Unavailable"].includes(state) ? state : "Uncertain";
+    const count = estimate ? `<span class="lane-count">${escapeHtml(estimate)}</span>` : "";
     return `<span class="lane-row"><span>${d === "towards_jb" ? "To JB" : "To SG"}</span>
       <strong data-status="${status}">${status}</strong>${count}</span>`;
   }).join("");
@@ -1727,7 +1731,7 @@ function renderTravelAdvisor() {
     travelAdvisorExpiry = setTimeout(renderTravelAdvisor, freshness.expires - now);
   }
   const density = (loc, notice) => notice ? "Partial reading" : `${escapeHtml(loc.status || "—")} (${formatRoughCount(loc.total_vehicles)} est.)`;
-  const outbound = (loc, notice) => notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${formatRoughCount(loc.towards_jb)})`;
+  const outbound = (loc, notice) => notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${escapeHtml(laneRange(loc.towards_jb_status, loc.towards_jb) || "—")})`;
 
   const nextAdv = canCompare ? formatNextAiScan(checkpointTraffic.last_updated, 15) : "";
 
@@ -1756,7 +1760,7 @@ function renderTravelAdvisor() {
       <div class="travel-route-box${tClass}">
         <strong>Tuas Second Link (Cam 4703 &amp; 4713)</strong>
         <span>${readingLabel}: <strong>${density(t, tNotice)}</strong></span>
-        <span>Towards JB: ${outbound(t, tNotice)} · Towards SG: ${escapeHtml(t.towards_sg_status || "—")} (${formatRoughCount(t.towards_sg)})</span>
+        <span>Towards JB: ${outbound(t, tNotice)} · Towards SG: ${escapeHtml(t.towards_sg_status || "—")} (${escapeHtml(laneRange(t.towards_sg_status, t.towards_sg) || "—")})</span>
         <span class="ai-traffic-time">${escapeHtml(analyzedFrameLabel(t))}</span>
         <span class="travel-route-weather" data-advisor-weather="tuas">${escapeHtml(tWeatherLine)}</span>
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
@@ -1806,14 +1810,14 @@ function renderLegacyCheckpointPanels() {
     panel.hidden = false;
     if (checkpointTraffic.schema === 2) {
       panel.innerHTML = '<strong>Traffic by camera</strong><div>' + laneReadings(loc) +
-        '</div><p class="ai-traffic-disclaimer">Only visible vehicles are counted. Uncertain counts are hidden.</p>';
+        '</div><p class="ai-traffic-disclaimer">Rough visual estimate from visible LTA CCTV. Times in SGT.</p>';
       return;
     }
     const notice = outboundCountNotice(loc, key);
     const status = notice ? "Partial reading" : String(loc.status || "Unknown");
     const hideTotal = notice || key === "woodlands";
     const inbound = key === "woodlands" ? escapeHtml(woodlandsInboundText(loc)) :
-      `${escapeHtml(loc.towards_sg_status || "—")} (${formatRoughCount(loc.towards_sg)})`;
+      `${escapeHtml(loc.towards_sg_status || "—")} (${escapeHtml(laneRange(loc.towards_sg_status, loc.towards_sg) || "—")})`;
     const slug = status.toLowerCase().replace(/[^a-z]+/g, "-") || "unknown";
     const counts = loc.counts || {};
     const heavy = Number(counts.bus || 0) + Number(counts.truck || 0);
@@ -1832,7 +1836,7 @@ function renderLegacyCheckpointPanels() {
         <span class="ai-status-pill is-${escapeHtml(slug)}">${escapeHtml(status)}${hideTotal ? "" : ` (${formatRoughCount(loc.total_vehicles)} est.)`}</span>
       </div>
       <div class="ai-traffic-stats">
-        <span><strong>Towards JB:</strong> ${notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${formatRoughCount(loc.towards_jb)})`}</span>
+        <span><strong>Towards JB:</strong> ${notice ? escapeHtml(notice) : `${escapeHtml(loc.towards_jb_status || "—")} (${escapeHtml(laneRange(loc.towards_jb_status, loc.towards_jb) || "—")})`}</span>
         <span><strong>Towards SG:</strong> ${inbound}</span>
         ${hideTotal ? "" : `<span><strong>Est. mix:</strong> ${formatRoughCount(counts.car)} cars · ${formatRoughCount(counts.motorcycle)} bikes · ${formatRoughCount(heavy)} buses/trucks</span>`}
       </div>
