@@ -46,11 +46,16 @@ class CheckpointGlareTests(unittest.TestCase):
             return SimpleNamespace(content=fp.getvalue(), raise_for_status=lambda: None)
 
         cameras = [{"camera_id": cid, "image": f"https://images.data.gov.sg/{cid}.jpg", "timestamp": CAM_TS} for cid in ("4703", "4713")]
-        with patch.object(mod, "fresh", return_value=True), patch.object(mod, "lane_status", return_value="Smooth"), patch.object(mod, "detect_4703_contraflow", return_value=False), patch.object(mod.requests, "get", side_effect=lambda url, **_: jpg(glare if "4713" in url else clear)), \
-                patch.object(mod, "detect_vehicles", return_value=([[1200, 200, 1260, 250]], [0.99], [2])) as detector, \
-                patch.object(mod, "classify_direction", return_value="towards_sg"):
+        with (
+            patch.object(mod, "detect_onnx_format", return_value="yolo11"),
+            patch.object(mod, "fresh", return_value=True),
+            patch.object(mod, "lane_status", return_value="Smooth"),
+            patch.object(mod, "detect_4703_contraflow", return_value=False),
+            patch.object(mod.requests, "get", side_effect=lambda url, **_: jpg(glare if "4713" in url else clear)),
+            patch.object(mod, "detect_vehicles", return_value=([[1200, 200, 1260, 250]], [0.99], [2])),
+        ):
             result = mod.analyze_checkpoint_group(None, cameras)
-        detector.assert_called_once()
+        self.assertEqual(result["cameras"][1]["towards_jb_status"], "Uncertain")
         self.assertEqual(result["towards_jb_count_reason"], "glare")
         self.assertIsNone(result["towards_jb"])
         self.assertIsNone(result["total_vehicles"])

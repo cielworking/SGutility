@@ -633,7 +633,7 @@ COUNTABLE = ("Smooth", "Moderate", "Heavy")
 DIRECTIONS = ("towards_jb", "towards_sg")
 
 
-def lane_status(img, cid, direction, boxes, night):
+def lane_pixels(img, cid, direction, night):
     import numpy as np
     from PIL import Image, ImageDraw
 
@@ -645,22 +645,51 @@ def lane_status(img, cid, direction, boxes, night):
         draw.rectangle(rect, fill=0)
     if cid == "4713":
         draw.rectangle((0, 300, 767, 431), fill=0)  # separate bike strip
+    if night:
+        draw.rectangle((0, 0, 89, 15), fill=0)  # LTA watermark
     mask = np.asarray(lane) > 0
     gray = np.asarray(img.convert("L").resize(lane.size))
+    axis = np.indices(mask.shape)[1 if cid in ("2701", "4703") else 0]
+    bins = np.linspace(axis[mask].min(), axis[mask].max() + 1, 9)
+    return gray, mask, axis, bins
+
+
+def persistent_lights(gray, mask, axis, bins, threshold):
+    """Require broad lane coverage and a dark control patch outside the approach."""
+    import numpy as np
+    if np.median(gray[30:130, 300:400]) >= 150:
+        return False
+    area = np.histogram(axis[mask], bins)[0]
+    bright = np.histogram(axis[mask & (gray >= 205)], bins)[0]
+    return (bright / np.maximum(area, 1) >= threshold).sum() >= 6
+
+
+def sustained_glare(img):
+    return persistent_lights(*lane_pixels(img, "4713", "towards_jb", True), .30)
+
+
+def lane_status(img, cid, direction, boxes, night):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    gray, mask, axis, bins = lane_pixels(img, cid, direction, night)
     pixels = gray[mask]
     if not pixels.size or (pixels < 30).mean() >= .66 or (pixels > 240).mean() >= .42 or pixels.std() <= 11:
         return "Uncertain"
 
     # Union coverage in eight longitudinal bands, independent of duplicate boxes.
-    axis = np.indices(mask.shape)[1 if cid in ("2701", "4703") else 0]
-    bins = np.linspace(axis[mask].min(), axis[mask].max() + 1, 9)
     if night:
+        sustained = persistent_lights(gray, mask, axis, bins, .035)
         lights = np.histogram(axis[mask & (gray > 240)], bins)[0]
-        if (lights >= 25).sum() >= 6:
-            return "Queue likely"
+        if cid == "4703":
+            # On wet pavement a few large reflections can span several bands.
+            if sustained and len(boxes) < 10:
+                return "Queue likely"
+        elif (lights >= 25).sum() >= 6:
+            return "Heavy" if sustained and len(boxes) >= 30 else "Queue likely"
         if not boxes and lights.max() > 80:
             return "Uncertain"
-    paint = Image.new("L", lane.size)
+    paint = Image.new("L", (768, 432))
     drawer = ImageDraw.Draw(paint)
     for box in boxes:
         drawer.rectangle(box, fill=1)
@@ -685,6 +714,148 @@ def camera_result(cid, stamp, statuses, found, reason=None):
     for _, cls in found:
         counts[VEHICLE_CLASSES[cls]] += 1
     return result
+
+
+# Auxiliary 4703 crops in half-resolution (960 x 540) x, y, width, height.
+BRIDGE_CROPS = (
+    (0, 0, 214, 122), (103, 0, 232, 155), (204, 20, 229, 165), (302, 2, 214, 155),
+    (344, 94, 232, 176), (478, 85, 226, 200), (555, 154, 224, 202), (645, 76, 315, 205),
+    (618, 216, 216, 180), (468, 305, 242, 192), (188, 367, 235, 170), (0, 385, 277, 155),
+    (0, 0, 350, 172), (113, 0, 300, 161), (240, 0, 375, 210), (65, 0, 144, 82), (330, 25, 126, 87),
+)
+
+
+def rider_crops(sess, img):
+    """YOLOX only. Keep rider proposals for corroboration, never count a person alone."""
+    import numpy as np
+    from PIL import ImageOps
+
+    rows = []
+    name = sess.get_inputs()[0].name
+    for x, y, w, h in BRIDGE_CROPS:
+        crop = img.crop((2*x, 2*y, 2*(x+w), 2*(y+h)))
+        for view in (crop, ImageOps.autocontrast(crop, cutoff=1)):
+            blob, scale = preprocess_crop(view)
+            pred = decode_outputs(sess.run(None, {name: blob}))
+            scores = pred[:, 4, None] * pred[:, 5:]
+            ids = scores.argmax(1)
+            conf = scores.max(1)
+            for n in np.flatnonzero(np.isin(ids, [0, 3]) & (conf >= .12)):
+                cx, cy, bw, bh = pred[n, :4] / scale
+                box = np.array([cx-bw/2, cy-bh/2, cx+bw/2, cy+bh/2])
+                if min(box[0], box[1], 2*w-box[2], 2*h-box[3]) >= 3:
+                    rows.append(((box + [2*x, 2*y]*2).tolist(), float(conf[n]), int(ids[n])))
+    return sorted(rows, key=lambda row: -row[1])
+
+
+def lamp_clusters(mask):
+    """Eight-connected light patches. Skip washed-out regions and bound matching work."""
+    import numpy as np
+
+    if mask.sum() > 18000:
+        return []
+    clusters = []
+    for y, x in zip(*np.where(mask)):
+        if not mask[y, x]:
+            continue
+        stack = [(y, x)]
+        mask[y, x] = False
+        xs, ys = [], []
+        while stack:
+            j, i = stack.pop()
+            xs.append(i)
+            ys.append(j)
+            for v in range(max(j-1, 0), min(j+2, mask.shape[0])):
+                for u in range(max(i-1, 0), min(i+2, mask.shape[1])):
+                    if mask[v, u]:
+                        stack.append((v, u))
+                        mask[v, u] = False
+        if len(xs) >= 4:
+            clusters.append((int(np.mean(xs)), int(np.mean(ys)), len(xs),
+                             max(xs)-min(xs)+1, max(ys)-min(ys)+1))
+    return sorted(clusters, key=lambda p: -p[2])[:160]
+
+
+def bridge_night(img, detections, riders):
+    """Merge distinct vehicles at native resolution. Light geometry uses half-size pixels."""
+    import numpy as np
+
+    jb, sg = DIRECTIONS
+    red, green, blue = np.asarray(img.resize((960, 540)), dtype=int).transpose(2, 0, 1)
+    yy, xx = np.indices(green.shape)
+    heads = lamp_clusters((red > 221) & (green > 223) & (blue > 226) &
+                          (yy < .34*xx-30) & (yy > .27*xx-90) & (xx > 110))
+    tails = lamp_clusters((red > 180) & (red-np.maximum(green, blue) > 47) &
+                          (yy > .34*xx-24) & (yy < .40*xx+32) & (yy > 19))
+    kept = []
+
+    def add(direction, box, score, cls):
+        x, y, u, v = np.asarray(box) / 2
+        for label, previous, _, _ in kept:
+            if direction != label:
+                continue
+            l, t, r, b = np.asarray(previous) / 2
+            overlap = max(0, min(u, r)-max(x, l)) * max(0, min(v, b)-max(y, t))
+            if overlap > .47 * min((u-x)*(v-y), (r-l)*(b-t)):
+                return
+            if abs((x+u-l-r)/2) < max(9, .45*(r-l)) and abs((y+v-t-b)/2) < max(22, .92*(b-t)):
+                return
+        kept.append((direction, box, score, cls))
+
+    for direction, box, score, cls in detections:
+        x, y, u, v = box
+        center = (x+u)/4
+        if cls != 3 and score < .40:
+            continue
+        if direction == jb and y < 600 and ((cls == 2 and score < .5) or v/2 < .345*center-3):
+            continue
+        if cls == 3 and ((score < .25 and v/2 < .35*center) or v-y < .8*(u-x)):
+            continue
+        add(direction, box, score, cls)
+
+    # Horizontal pairs, with perspective-dependent spacing. Ignore vertical rain streaks.
+    lamps = sorted((x, y) for x, y, n, w, h in heads if n >= 10 and h <= max(w*1.6, 7))
+    for x, y in lamps:
+        for u, v in lamps:
+            gap = u-x
+            if abs(y-v) > 3 or not .024*x < gap < .072*x:
+                continue
+            if any(d == sg and b[0]/2-6 <= x <= b[2]/2+6 and b[1]/2-5 <= y <= b[3]/2+10
+                   for d, b, _, _ in kept):
+                continue
+            add(sg, [2*(x-gap*.7), max(0, 2*(y-gap*1.3)), 2*(u+gap*.5), 2*(y+gap*.45)], 0, 2)
+            break
+
+    for box, score, cls in riders:
+        if score < .23:
+            break
+        x, y, u, v = np.asarray(box)/2
+        center = (x+u)/2
+        if v < .35*center and score < .4:
+            continue
+        if not (.34*center-9 < v < .41*center+38 or (v > 380 and center < 630) or (center > 650 and v > 280)):
+            continue
+        if cls == 0:
+            if u-x < 6 or v-y < 12 or (v-y)/(u-x) > 3.2:
+                continue
+            if any(d == jb and c == 2 and b[0]/2-5 <= center <= b[2]/2+5 and b[3]/2 < y+8 < b[3]/2+35
+                   for d, b, _, c in kept):
+                continue
+            lamp = any(x-3 <= px <= u+3 and y <= py <= v+9 and h <= 12 for px, py, _, _, h in tails)
+            if not lamp and not any(c == 3 and abs((b[0]+b[2])/4-center) < 12 and abs(b[3]/2-v) < 23
+                                    for b, _, c in riders):
+                continue
+        add(jb, box, score, 3)
+
+    for px, py, size, w, h in tails:
+        if not (95 < px < 320 and size >= 10 and h <= 14 and w <= 8):
+            continue
+        if any(d == jb and b[0]/2-10 <= px <= b[2]/2+10 and abs(b[3]/2-py) < 33 for d, b, _, _ in kept):
+            continue
+        if any(s > .17 and abs((b[0]+b[2])/4-px) < 10 and abs(b[3]/2-py) < 18 for b, s, _ in riders):
+            add(jb, [2*(px-6), 2*(py-16), 2*(px+6), 2*(py+4)], 0, 3)
+    return kept
+
 
 
 def analyze_camera(sess, cam, save_samples_dir):
@@ -712,15 +883,17 @@ def analyze_camera(sess, cam, save_samples_dir):
     if save_samples_dir:
         save_samples_dir.mkdir(parents=True, exist_ok=True)
         img.save(save_samples_dir / f"cam_{cid}_{frame_time(stamp):%Y%m%d_%H%M%S}.jpg", quality=92)
-    if cid == "4713" and has_4713_viaduct_glare(img, night=is_night(stamp)):
+    night = is_night(stamp)
+    glare = cid == "4713" and has_4713_viaduct_glare(img, night=night)
+    if glare and not (night and sustained_glare(img)):
         return unknown("glare")
     if cid == "4703" and detect_4703_contraflow(img, stamp):
         return unknown("contraflow")
 
     found = []
     road = {d: [] for d in lanes}
-    boxes, _, classes = detect_vehicles(sess, img, camera_id=cid)
-    for box, cls in zip(boxes, classes):
+    boxes, scores, classes = detect_vehicles(sess, img, camera_id=cid)
+    for box, score, cls in zip(boxes, scores, classes):
         x, y, u, v = [float(z) / 2.5 for z in box]
         d = classify_direction(cid, (x + u) / 2, y + .8 * (v - y), 768, 432)
         if d not in road:
@@ -731,10 +904,17 @@ def analyze_camera(sess, cam, save_samples_dir):
             continue
         if cid == "4703" and cls == 2 and u - x < 9:
             continue
-        road[d].append((x, y, u, v))
-        found.append((d, int(cls)))
-    statuses = {d: lane_status(img, cid, d, road[d], is_night(stamp)) for d in lanes}
-    return camera_result(cid, stamp, statuses, found)
+        found.append((d, box, float(score), int(cls)))
+
+    if glare:
+        state = "Queue likely" if len(found) >= 4 else "Uncertain"
+        return camera_result(cid, stamp, {"towards_jb": state}, [], "glare")
+    if night and cid == "4703" and detect_onnx_format(sess) == "yolox":
+        found = bridge_night(img, found, rider_crops(sess, img))
+    for d, box, _, _ in found:
+        road[d].append(tuple(float(z) / 2.5 for z in box))
+    statuses = {d: lane_status(img, cid, d, road[d], night) for d in lanes}
+    return camera_result(cid, stamp, statuses, [(d, cls) for d, _, _, cls in found])
 
 
 def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
@@ -751,7 +931,9 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
         else:
             status = "Queue likely" if "Queue likely" in states else "Uncertain"
         group[d + "_status"] = status
-    group["status"] = "Partial" if any(group[d] is not None for d in DIRECTIONS) else "Unavailable"
+    useful = any(c.get(d) is not None or c.get(d + "_status") == "Queue likely"
+                 for c in rows for d in DIRECTIONS)
+    group["status"] = "Partial" if useful else "Unavailable"
     if all(group[d] is not None for d in DIRECTIONS):
         counts = {name: sum(c["counts"][name] for c in rows) for name in VEHICLE_CLASSES.values()}
         group.update(status=max((group[d + "_status"] for d in DIRECTIONS), key=COUNTABLE.index),
