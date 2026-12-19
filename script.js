@@ -1659,9 +1659,9 @@ function cameraReading(cam, compact, now) {
     const state = cam[d + "_status"];
     const known = ["Smooth", "Moderate", "Heavy"].includes(state) &&
       Number.isSafeInteger(cam[d]) && cam[d] >= 0;
-    const status = known || state === "Queue likely" ? state : "Uncertain";
+    const status = known || ["Queue likely", "Partial", "Unavailable"].includes(state) ? state : "Uncertain";
     const count = known && !compact
-      ? `<span class="lane-count">${cam[d]} ${cam[d] === 1 ? "vehicle" : "vehicles"}</span>` : "";
+      ? `<span class="lane-count">${cam[d]} detected</span>` : "";
     return `<span class="lane-row"><span>${d === "towards_jb" ? "To JB" : "To SG"}</span>
       <strong data-status="${status}">${status}</strong>${count}</span>`;
   }).join("");
@@ -1851,12 +1851,12 @@ function renderCheckpointAi() {
     const group = checkpointTraffic[panel.dataset.checkpointAi];
     const cam = group?.cameras?.find(item => String(item.camera_id) === panel.dataset.readingId);
     if (!cam) {
-      panel.textContent = "Traffic unavailable";
+      panel.innerHTML = `<span class="camera-clock"></span><span class="lane-row"><span>Traffic</span><strong data-status="Unavailable">Unavailable</strong></span>`;
       return;
     }
     const { lanes, reason } = cameraReading(cam, false, now);
     if (!lanes) {
-      panel.textContent = "No current traffic estimate";
+      panel.innerHTML = `<span class="camera-clock"></span><span class="lane-row"><span>Traffic</span><strong data-status="Unavailable">Unavailable</strong><span class="lane-count">No current estimate</span></span>`;
       return;
     }
     panel.innerHTML = `<span class="camera-clock" data-stamp="${escapeHtml(cam.timestamp)}"></span>

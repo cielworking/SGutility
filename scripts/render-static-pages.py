@@ -174,7 +174,7 @@ def saved_lanes(group):
         for key, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
             if key + "_status" in cam:
                 state = html.escape(str(cam[key + "_status"] or "Uncertain"))
-                rows.append(f'<span class="lane-row"><span>{direction}</span> <strong>{state}</strong></span>')
+                rows.append(f'<span class="lane-row"><span>{direction}</span> <strong data-status="{state}">{state}</strong></span>')
         lines.append(f'<span class="lane-camera"><span class="lane-name">{name}</span>'
                      f'<span class="lane-meta">{clock}</span>{"".join(rows) or "No reading"}</span>')
     if not lines:
@@ -432,7 +432,7 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
             for d, direction in (("towards_jb", "To JB"), ("towards_sg", "To SG")):
                 if d + "_status" in cam:
                     state = html.escape(str(cam[d + "_status"] or "Uncertain"))
-                    rows.append(f'<span class="lane-row"><span>{direction}</span> <strong>{state}</strong></span>')
+                    rows.append(f'<span class="lane-row"><span>{direction}</span> <strong data-status="{state}">{state}</strong></span>')
             saved = "Traffic unavailable"
             if rows and cam.get("timestamp"):
                 saved = f'Last recorded {timestamp(cam["timestamp"])}'
@@ -440,12 +440,15 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
                 f'<div class="camera-estimates" data-checkpoint-ai="{key}" data-reading-id="{cid}">'
                 f'<span class="camera-clock">{saved}</span>{"".join(rows)}</div>'
             )
+        else:
+            estimates = '<span class="camera-ref-note">Reference camera (visual check only)</span>'
         cards.append(f"""<article class="camera-view">
   <h3>{label} <span>Camera {cid}</span></h3>
   <button class="checkpoint-camera" type="button" data-camera-id="{cid}" aria-label="Enlarge {label} camera {cid}"
           onclick="openImageModal(this.querySelector('img').src, '{caption}', this)"{"" if src else " disabled"}>
     <img {url} alt="{label} traffic" width="1920" height="1069" data-timestamp="{stamp}" {priority} decoding="async">
     <span class="camera-error">Photo unavailable</span>
+    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
   </button>
   <div class="camera-data">
     <span class="camera-photo-time">Photo {clock}</span>
@@ -1086,8 +1089,13 @@ def render_visit_events(events):
 
 
 def render_checkpoint(data, location_key, title, source_url=None, traffic=None):
-    href = source_url or data.get("source_url") or "https://datamall.lta.gov.sg/content/datamall/en.html"
-    return freshness_chip(data.get("last_updated"), href) + camera_views(data, location_key, traffic)
+    freshness = (
+        '<p class="freshness-chip checkpoint-freshness">'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
+        f'<span class="freshness-time">{html.escape(updated_label(data.get("last_updated")))}</span>'
+        "</p>"
+    )
+    return freshness + camera_views(data, location_key, traffic)
 
 
 def render_petrol(prices):
