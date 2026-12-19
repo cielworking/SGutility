@@ -643,6 +643,8 @@ def lane_pixels(img, cid, direction, night):
         draw.polygon([tuple(p) for p in poly], fill=1)
     for rect in LANES[cid]["exclude"]:
         draw.rectangle(rect, fill=0)
+    if cid == "2702" and direction == "towards_jb":
+        draw.polygon(BKE_BIKE_STRIP, fill=0)
     if cid == "4713":
         draw.rectangle((0, 300, 767, 431), fill=0)  # separate bike strip
     if night:
@@ -683,7 +685,8 @@ def lane_status(img, cid, direction, boxes, night):
 
     # Union coverage in eight longitudinal bands, independent of duplicate boxes.
     stream = False
-    if night:
+    if night and not (cid == "2702" and direction == "towards_sg"):
+        # The BKE exit faces away. White highlights there are not approaching traffic.
         fractions = light_fractions(gray, mask, axis, bins)
         sustained = (fractions >= .035).sum() >= 6
         lights = np.histogram(axis[mask & (gray > 240)], bins)[0]
@@ -720,6 +723,7 @@ def camera_result(cid, stamp, statuses, found, reason=None):
                   total_vehicles=len(found) if known else None, counts=counts if known else None)
     for direction, status in statuses.items():
         result[direction + "_status"] = status
+        result[direction + "_bike_status"] = "Uncertain"
         result[direction] = sum(d == direction for d, _ in found) if status in COUNTABLE else None
     for _, cls in found:
         counts[VEHICLE_CLASSES[cls]] += 1
@@ -784,6 +788,87 @@ def lamp_clusters(mask):
             clusters.append((int(np.mean(xs)), int(np.mean(ys)), len(xs),
                              max(xs)-min(xs)+1, max(ys)-min(ys)+1))
     return sorted(clusters, key=lambda p: -p[2])[:160]
+
+
+# Coordinates use the same 768 x 432 projection as the detection zones.
+# The flyover also carries cars. Only its outer strip is motorcycle traffic.
+BKE_BIKE_STRIP = [(481, 170), (506, 182), (694, 341), (725, 375),
+                  (700, 375), (577, 261), (521, 207)]
+
+
+def bke_lamps(img, direction, cars):
+    """Independent light positions, never added to vehicle counts."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+
+    inbound = direction == "towards_sg"
+    poly = LANES["2702"]["lanes"][direction][0] if inbound else BKE_BIKE_STRIP
+    mask = Image.new("L", (768, 432))
+    draw = ImageDraw.Draw(mask)
+    draw.polygon([tuple(p) for p in poly], fill=1)
+    for rect in LANES["2702"]["exclude"]:
+        draw.rectangle(rect, fill=0)
+    for x, y, u, v in cars:
+        draw.rectangle((x-1, y, u+1, v+2), fill=0)
+    roi = np.asarray(mask.resize(img.size, Image.Resampling.NEAREST)) > 0
+    # Use the local pavement as a reference so markings, glare and long wet
+    # reflections cannot turn an entire illuminated strip into bike traffic.
+    gray = img.convert("L")
+    road = np.asarray(gray.filter(ImageFilter.BoxBlur(10)), dtype=int)
+    r, g, b = np.asarray(img, dtype=int).transpose(2, 0, 1)
+    core = ((r > 205) & (r-g > 20) & (r-b > 10) if inbound else
+            (np.minimum(np.minimum(r, g), b) > 212))
+    lamps = lamp_clusters(roi & core & (r-road > 55))
+    points = []
+    for x, y, area, w, h in lamps:
+        if max(w, h) > 18 or h > 2*w or w > 2*h or area < .35*w*h:
+            continue
+        patch = np.asarray(gray.crop((x-7, y-10, x+8, y+5)))
+        if (patch < road[y, x]-24).mean() < .10:
+            continue
+        # Paired tail lamps are likely a car. Collapse halos and reflections.
+        if inbound and any(6 <= abs(x-u) <= 11+y*.03 and abs(y-v) <= 3+y*.005
+                           for u, v, *_ in lamps):
+            continue
+        if not any(abs(x-u) < 9 and abs(y-v) < 17 for u, v in points):
+            points.append((x, y))
+    return [y / 2.5 for _, y in points]
+
+
+def bike_status(img, cid, direction, bikes, cars, night):
+    """Use separate sources as corroboration, never sum overlapping detections."""
+    import numpy as np
+    positions = [box[3] for box in bikes]
+    if cid == "2702":
+        if direction == "towards_jb":
+            positions = [v for x, y, u, v in bikes if (x+u)/2 >= 475 and v >= 165]
+        if night:
+            lights = bke_lamps(img, direction, cars)
+            if len(lights) > len(positions):
+                positions = lights
+        gray, mask, _, _ = lane_pixels(img, cid, direction, night)
+        if direction == "towards_jb":
+            from PIL import Image, ImageDraw
+            deck = Image.new("L", (768, 432))
+            ImageDraw.Draw(deck).polygon(BKE_BIKE_STRIP, fill=1)
+            mask = np.asarray(deck) > 0
+        road = gray[mask]
+        if road.std() < 10 or (road < 30).mean() > .65 or (road > 235).mean() > .25:
+            return "Uncertain"
+    elif night and cid == "4703" and direction == "towards_jb":
+        # bridge_night combines rider crops with tail lamps and suppresses duplicates.
+        if len(positions) < 5:
+            return "Uncertain"
+    elif night or len(positions) < 2:
+        # Mixed lanes and distant riders cannot be resolved reliably here.
+        return "Uncertain"
+    lo, hi = (165, 390) if cid == "2702" and direction == "towards_jb" else (0, 432)
+    bands = np.histogram(positions, np.linspace(lo, hi, 9))[0]
+    if len(positions) >= 18 and (bands >= 2).sum() >= 5:
+        return "Heavy"
+    if len(positions) >= 5 and (bands > 0).sum() >= 3:
+        return "Moderate"
+    return "Smooth"
 
 
 def bridge_night(img, detections, riders):
@@ -902,6 +987,7 @@ def analyze_camera(sess, cam, save_samples_dir):
 
     found = []
     road = {d: [] for d in lanes}
+    bikes = {d: [] for d in lanes}
     boxes, scores, classes = detect_vehicles(sess, img, camera_id=cid)
     for box, score, cls in zip(boxes, scores, classes):
         x, y, u, v = [float(z) / 2.5 for z in box]
@@ -921,10 +1007,15 @@ def analyze_camera(sess, cam, save_samples_dir):
         return camera_result(cid, stamp, {"towards_jb": state}, [], "glare")
     if night and cid == "4703" and detect_onnx_format(sess) == "yolox":
         found = bridge_night(img, found, rider_crops(sess, img))
-    for d, box, _, _ in found:
-        road[d].append(tuple(float(z) / 2.5 for z in box))
+    for d, box, _, cls in found:
+        target = bikes if cls == 3 else road
+        target[d].append(tuple(float(z) / 2.5 for z in box))
     statuses = {d: lane_status(img, cid, d, road[d], night) for d in lanes}
-    return camera_result(cid, stamp, statuses, [(d, cls) for d, _, _, cls in found])
+    # Keep historical object counts intact. Status now describes non-bike traffic.
+    result = camera_result(cid, stamp, statuses, [(d, cls) for d, _, _, cls in found])
+    for d in lanes:
+        result[d + "_bike_status"] = bike_status(img, cid, d, bikes[d], road[d], night)
+    return result
 
 
 def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):

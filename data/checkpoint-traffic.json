@@ -2,7 +2,7 @@
   "schema": 2,
   "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-19T15:16:15.266275+00:00",
+  "last_updated": "2026-12-19T15:16:09.567253+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
@@ -19,8 +19,10 @@
           "truck": 1
         },
         "towards_jb_status": "Smooth",
+        "towards_jb_bike_status": "Uncertain",
         "towards_jb": 12,
         "towards_sg_status": "Heavy",
+        "towards_sg_bike_status": "Uncertain",
         "towards_sg": 42
       },
       {
@@ -36,8 +38,10 @@
           "truck": 1
         },
         "towards_jb_status": "Heavy",
+        "towards_jb_bike_status": "Heavy",
         "towards_jb": 36,
         "towards_sg_status": "Smooth",
+        "towards_sg_bike_status": "Smooth",
         "towards_sg": 3
       }
     ],
@@ -72,8 +76,10 @@
           "truck": 0
         },
         "towards_sg_status": "Smooth",
+        "towards_sg_bike_status": "Uncertain",
         "towards_sg": 6,
         "towards_jb_status": "Smooth",
+        "towards_jb_bike_status": "Uncertain",
         "towards_jb": 10
       },
       {
@@ -84,6 +90,7 @@
         "total_vehicles": null,
         "counts": null,
         "towards_jb_status": "Queue likely",
+        "towards_jb_bike_status": "Uncertain",
         "towards_jb": null
       }
     ],

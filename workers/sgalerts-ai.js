@@ -13,7 +13,7 @@ const LOCATIONS = {
     "4713": [1.347645829, 103.6366955],
 };
 
-const MODEL_VERSION = "v15-lane-coverage";
+const MODEL_VERSION = "v16-bike-flow";
 const MAIN = {woodlands: ["2701", "2702"], tuas: ["4703", "4713"]};
 const KNOWN = ["Smooth", "Moderate", "Heavy"];
 
@@ -30,6 +30,9 @@ function checkedGroup(group, ids, now) {
       if (camera_id === "4713" && d === "towards_sg") continue;
       const status = source?.[d + "_status"];
       const known = fresh && KNOWN.includes(status) && Number.isSafeInteger(source[d]) && source[d] >= 0;
+      const bikes = source?.[d + "_bike_status"];
+      cam[d + "_bike_status"] = fresh && KNOWN.includes(bikes) &&
+        !["glare", "contraflow"].includes(source.count_quality) ? bikes : "Uncertain";
       cam[d] = known ? source[d] : null;
       cam[d + "_status"] = known ? status : fresh && status === "Queue likely" ? status : "Uncertain";
     }

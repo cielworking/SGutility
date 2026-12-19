@@ -6,24 +6,58 @@ class RangeTests(unittest.TestCase):
     def test_static_and_travel(self):
         renderer = load("render-static-pages.py")
         for status, count, expected in [
-            ("Smooth", 0, "&lt;15 est."), ("Smooth", 14, "&lt;15 est."),
-            ("Moderate", 7, "~15–40 est."), ("Smooth", 15, "~15–40 est."),
-            ("Heavy", 32, "50+ est."), ("Moderate", 50, "50+ est."),
-            ("Queue likely", 79, None), ("Uncertain", 77, None), ("Heavy", None, None)
+            ("Smooth", 0, "Light flow"), ("Moderate", 7, "Building up"),
+            ("Heavy", 32, "Long queue"), ("Queue likely", None, "Camera glare"),
+            ("Uncertain", 77, "Limited view"), ("Heavy", None, "Limited view")
         ]:
             cam = dict(camera_id="4713", timestamp=renderer.datetime.now(renderer.timezone.utc).isoformat(),
-                       towards_jb=count, towards_jb_status=status)
+                       towards_jb=count, towards_jb_status=status, towards_jb_bike_status="Moderate")
             if status == "Queue likely":
                 cam["count_quality"] = "glare"
             group = {"cameras": [cam]}
             for markup in (renderer.saved_lanes(group), renderer.camera_views({}, "tuas", {"tuas": group})):
-                if expected:
-                    self.assertIn(expected, markup)
-                else:
-                    self.assertNotIn('class="lane-count"', markup)
-                if status == "Queue likely":
-                    self.assertIn("Camera glare", markup)
-                self.assertNotIn(" detected", markup)
+                self.assertIn(expected, markup)
+                self.assertIn("Vehicles", markup)
+                self.assertIn("Bikes", markup)
+                self.assertNotRegex(markup, r" detected| est\.|Est\. mix")
+                if status == "Heavy" and count:
+                    self.assertIn("Building up", markup)
+
+    def test_motorcycle_evidence(self):
+        from PIL import Image, ImageDraw
+        a = load("analyze-checkpoints.py")
+        im = Image.new("RGB", (1920, 1080), "#535353")
+        draw = ImageDraw.Draw(im)
+        for y in range(150, 870, 80):
+            draw.rectangle((385, y, 389, y+25), fill="white")
+            draw.rectangle((367, y, 371, y+31), fill="#ff8278")
+            draw.ellipse((810, y, 818, y+7), fill="white")
+        self.assertFalse(a.bke_lamps(im, "towards_sg", []))
+        self.assertFalse(a.bke_lamps(im, "towards_jb", []))
+        for y in range(150, 870, 80):
+            draw.rectangle((355, y-11, 365, y+8), fill="black")
+            draw.rectangle((358, y, 362, y+4), fill="#ff8278")
+        self.assertGreaterEqual(len(a.bke_lamps(im, "towards_sg", [])), 6)
+        self.assertEqual(a.bike_status(im, "2701", "towards_sg", [], [], True), "Uncertain")
+
+    def test_independent_bike_flow(self):
+        from PIL import Image, ImageDraw
+        a = load("analyze-checkpoints.py")
+        im = Image.new("RGB", (1920, 1080), "#666666")
+        draw = ImageDraw.Draw(im)
+        for y in range(0, 1080, 12):
+            draw.line((0, y, 1919, y), fill="white", width=3)
+        boxes = [(145, y-6, 150, y) for y in range(15, 400, 15)]
+        args = (im, "2702", "towards_sg")
+        self.assertEqual(a.bike_status(*args, boxes, [], False), "Heavy")
+        self.assertEqual(a.lane_status(*args, [], False), "Smooth")
+        self.assertEqual(a.bike_status(*args, [], boxes, False), "Smooth")
+        self.assertEqual(a.bike_status(*args, boxes[:6], [], False), "Smooth")
+        self.assertEqual(a.bike_status(*args, boxes[::4], [], False), "Moderate")
+
+        # The JB rider pass can corroborate bikes across the Second Link at night.
+        self.assertEqual(a.bike_status(im, "4703", "towards_jb", boxes[::4], [], True), "Moderate")
+        self.assertEqual(a.bike_status(im, "4703", "towards_jb", boxes[:2], [], True), "Uncertain")
 
     def test_4703_only_sustained_headlight_stream(self):
         import numpy as np

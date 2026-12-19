@@ -82,12 +82,12 @@ class CheckpointGlareTests(unittest.TestCase):
             mod.render_travel_advisor(traffic),
             mod.render_travel_briefing({}, traffic, {}),
         ):
-            self.assertIn("Heavy (50+ est.)", rendered)
+            self.assertIn("Heavy (Long queue)", rendered)
             self.assertNotIn("~300+", rendered)
             self.assertNotIn("303 visible vehicles", rendered)
         self.assertNotIn("Est. mix", mod.render_checkpoint_ai(traffic, "woodlands"))
         wood.update(towards_sg=0, towards_sg_status="Smooth")
-        self.assertEqual(mod.woodlands_inbound_text(wood), "Smooth (<15 est.)")
+        self.assertEqual(mod.woodlands_inbound_text(wood), "Smooth (Light flow)")
         wood["towards_sg"] = None
         self.assertEqual(mod.woodlands_inbound_text(wood), "Reading unavailable")
 
@@ -100,7 +100,7 @@ class CheckpointGlareTests(unittest.TestCase):
                      "timestamp": CAM_TS}
         tuas["cameras"].append(alternate)
         traffic = {"last_updated": GENERATED, "woodlands": group("2701"), "tuas": tuas}
-        self.assertIn("Cam 4703 only: ~15–40 est. towards JB", mod.render_checkpoint_ai(traffic, "tuas"))
+        self.assertIn("Cam 4703 only: Building up towards JB", mod.render_checkpoint_ai(traffic, "tuas"))
         self.assertNotIn("is-recommended", mod.render_travel_advisor(traffic))
         self.assertIsNone(tuas["towards_jb"])
         alternate["timestamp"] = "2026-12-13T19:57:30+08:00"
@@ -140,7 +140,7 @@ class CheckpointGlareTests(unittest.TestCase):
         self.assertIn("7:56 pm", saved_advisor)
         self.assertNotIn("approach now", saved_advisor)
         self.assertNotIn("is-recommended", saved_advisor)
-        self.assertIn("Est. mix", mod.render_checkpoint_ai(traffic, "tuas"))
+        self.assertNotIn("Est. mix", mod.render_checkpoint_ai(traffic, "tuas"))
         legacy_day = group("4713", "2026-12-13T13:56:17+08:00")
         self.assertEqual(mod.outbound_count_notice(legacy_day, "tuas"), "")
 

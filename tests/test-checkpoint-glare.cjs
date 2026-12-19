@@ -53,7 +53,7 @@ assert.match(context.advisor.innerHTML, /Towards SG: Smooth/);
 const alternate = tuas.cameras[1];
 Object.assign(alternate, { timestamp: CAM_TS, count_quality: "available", towards_jb: 33 });
 vm.runInContext("renderCheckpointAi()", context);
-assert.match(context.panel.innerHTML, /Cam 4703 only: ~15–40 est. towards JB/);
+assert.match(context.panel.innerHTML, /Cam 4703 only: Building up towards JB/);
 assert.doesNotMatch(context.advisor.innerHTML, /is-recommended|approach now/);
 alternate.timestamp = "2026-12-13T19:57:30+08:00";
 vm.runInContext("renderCheckpointAi()", context);
@@ -67,7 +67,7 @@ tuas.cameras[0].count_quality = "available";
 vm.runInContext("renderCheckpointAi()", context);
 assert.match(context.advisor.innerHTML, /is-recommended/);
 assert.match(context.advisor.innerHTML, /approach now: Tuas Second Link/);
-assert.match(context.panel.innerHTML, /Est\. mix/);
+assert.doesNotMatch(context.panel.innerHTML, /Est\. mix| est\./);
 assert.equal(expiry.delay, 25.5 * 60 * 1000);
 const render = () => vm.runInContext("renderTravelAdvisor()", context);
 const assertNoAdvice = reason => {
@@ -116,7 +116,7 @@ woodlands.total_vehicles = 303;
 context.panel.dataset.checkpointAi = "woodlands";
 vm.runInContext("renderCheckpointAi()", context);
 for (const html of [context.panel.innerHTML, context.advisor.innerHTML]) {
-  assert.match(html, /Heavy \(50\+ est\.\)/);
+  assert.match(html, /Heavy \(Long queue\)/);
   assert.doesNotMatch(html, /~300\+|Est\. mix/);
 }
 woodlands.towards_sg = null;
@@ -133,16 +133,19 @@ context.panel.dataset.checkpointAi = "tuas";
 vm.runInContext("renderCheckpointAi()", context);
 assert.match(context.panel.innerHTML, /Queue likely/);
 assert.match(context.panel.innerHTML, /Uncertain/);
-assert.match(context.panel.innerHTML, /50\+ est\./);
+assert.match(context.panel.innerHTML, /Long queue/);
 assert.doesNotMatch(context.panel.innerHTML + context.advisor.innerHTML, /987|765|is-recommended/);
 clock += 31 * 60000;
 vm.runInContext("renderCheckpointAi()", context);
-assert.doesNotMatch(context.panel.innerHTML, /50\+ est\./);
-for (const [state, value, wanted] of [
-  ["Smooth", 14, "&lt;15 est."], ["Smooth", 15, "~15–40 est."], ["Moderate", 7, "~15–40 est."],
-  ["Heavy", 32, "50+ est."], ["Moderate", 50, "50+ est."], ["Queue likely", 89, ""], ["Uncertain", 99, ""]
+assert.doesNotMatch(context.panel.innerHTML, /Long queue/);
+
+for (const [state, value, cue] of [
+  ["Smooth", 14, "Light flow"], ["Moderate", 7, "Building up"],
+  ["Heavy", 32, "Long queue"], ["Queue likely", 89, "Possible queue"], ["Uncertain", 99, "Limited view"]
 ]) {
-  const reading = context.cameraReading({camera_id:"4703",timestamp:CAM_TS,towards_sg:value,towards_sg_status:state},false,now);
-  assert.equal(reading.lanes.match(/class="lane-count">([^<]+)/)?.[1] || "", wanted);
-  assert.doesNotMatch(reading.lanes, /detected/);
+  const reading = context.cameraReading({camera_id:"4703",timestamp:CAM_TS,towards_sg:value,
+    towards_sg_status:state,towards_sg_bike_status:"Moderate"},false,now);
+  assert.ok(reading.lanes.includes(cue));
+  assert.match(reading.lanes, /Vehicles.*Bikes.*Building up/s);
+  assert.doesNotMatch(reading.lanes, /detected| est\.|Est\. mix/);
 }
