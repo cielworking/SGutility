@@ -1994,7 +1994,7 @@ function panelCarEtaPillHtml(locKey) {
   return panelEtaPillHtml(
     window.__crossingEtaData?.routes,
     locKey,
-    90,
+    150,
     "Google live car estimate (road + approach)",
     "data-panel-eta",
   );

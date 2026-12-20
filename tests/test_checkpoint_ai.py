@@ -210,7 +210,7 @@ class CheckpointAiTests(unittest.TestCase):
                         for d in ("towards_jb", "towards_sg"):
                             if d not in item:
                                 continue
-                            if item[d + "_status"] in ("Uncertain", "Queue likely"):
+                            if item[d + "_status"] in ("Uncertain", "Queue likely", "Unavailable"):
                                 for field in (d, "counts", "total_vehicles"):
                                     self.assertIsNone(item[field])
                             else:

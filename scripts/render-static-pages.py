@@ -521,7 +521,7 @@ def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
     return _panel_eta_pill_html(
         (crossing_eta or {}).get("routes"),
         location_key,
-        max_age_min=90,
+        max_age_min=150,
         title_text="Google live car estimate (road + approach)",
         data_attr="data-panel-eta",
         now_utc=now_utc,
