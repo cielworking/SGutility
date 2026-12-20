@@ -1776,8 +1776,6 @@ function simpleSummaryHtml(loc, title) {
     <div class="ai-traffic-stats">
       <span><strong>Towards JB:</strong> ${fmt(s.jb)}</span>
       <span><strong>Towards SG:</strong> ${fmt(s.sg)}</span>
-      <span><strong>Est. vehicles:</strong> ${fmt(s.vehicles)}</span>
-      <span><strong>Est. bikes:</strong> ${fmt(s.bikes)}</span>
     </div>`;
 }
 

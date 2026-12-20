@@ -293,8 +293,6 @@ def simple_summary_html(loc, title):
     slug = s["level"].lower()
     jb_txt = html.escape(rough_count(s["jb"]) if s["jb"] is not None else "—")
     sg_txt = html.escape(rough_count(s["sg"]) if s["sg"] is not None else "—")
-    veh_txt = html.escape(rough_count(s["vehicles"]) if s["vehicles"] is not None else "—")
-    bike_txt = html.escape(rough_count(s["bikes"]) if s["bikes"] is not None else "—")
     stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
     clock = f"{stamp} SGT" if stamp != "recently" else "recently"
     return (
@@ -305,8 +303,6 @@ def simple_summary_html(loc, title):
         f'<div class="ai-traffic-stats">'
         f'<span><strong>Towards JB:</strong> {jb_txt}</span>'
         f'<span><strong>Towards SG:</strong> {sg_txt}</span>'
-        f'<span><strong>Est. vehicles:</strong> {veh_txt}</span>'
-        f'<span><strong>Est. bikes:</strong> {bike_txt}</span>'
         f'</div>'
     )
 

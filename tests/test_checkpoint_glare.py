@@ -70,10 +70,8 @@ class CheckpointGlareTests(unittest.TestCase):
         self.assertIn("~60+", panel)
         self.assertIn("Towards SG:", panel)
         self.assertIn("~10+", panel)
-        self.assertIn("Est. vehicles:", panel)
-        self.assertIn("~70+", panel)
-        self.assertIn("Est. bikes:", panel)
-        self.assertIn("&lt;10", panel)
+        self.assertNotIn("Est. vehicles:", panel)
+        self.assertNotIn("Est. bikes:", panel)
         for banned in ("Glare", "Contraflow", "Uncertain", "Limited view", "Queue likely"):
             self.assertNotIn(banned, panel)
         advisor = mod.render_travel_advisor(traffic)
