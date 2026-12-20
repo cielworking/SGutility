@@ -1,8 +1,33 @@
 {
   "schema": 1,
   "month": "2026-12",
-  "monthly_calls": 0,
+  "monthly_calls": 4,
   "monthly_cap": 4800,
-  "last_updated": null,
-  "routes": {}
+  "last_updated": "2026-12-20T07:51:14.784015Z",
+  "routes": {
+    "woodlands_to_jb": {
+      "minutes": 36,
+      "static_minutes": 22,
+      "distance_km": 11.3,
+      "updated_at": "2026-12-20T07:51:14.784015Z"
+    },
+    "woodlands_to_sg": {
+      "minutes": 66,
+      "static_minutes": 19,
+      "distance_km": 8.8,
+      "updated_at": "2026-12-20T07:51:14.784015Z"
+    },
+    "tuas_to_jb": {
+      "minutes": 49,
+      "static_minutes": 30,
+      "distance_km": 23.1,
+      "updated_at": "2026-12-20T07:51:14.784015Z"
+    },
+    "tuas_to_sg": {
+      "minutes": 65,
+      "static_minutes": 36,
+      "distance_km": 25.6,
+      "updated_at": "2026-12-20T07:51:14.784015Z"
+    }
+  }
 }
