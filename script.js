@@ -1773,19 +1773,16 @@ function simpleSummaryHtml(loc, title) {
   if (s.total === null) {
     return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong><span class="ai-status-pill">Updating</span></div>`;
   }
-  const slug = s.level.toLowerCase();
   const stamp = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
   const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
-  const jbTag = s.jbLevel !== "Unavailable" ? ` (${s.jbLevel})` : "";
-  const sgTag = s.sgLevel !== "Unavailable" ? ` (${s.sgLevel})` : "";
+  const pill = lv => (lv && lv !== "Unavailable" ? `<span class="ai-status-pill is-${lv.toLowerCase()}">${lv}</span>` : "");
   return `<div class="ai-traffic-head">
       <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span></div>
-      <span class="ai-status-pill is-${slug}">${s.level}</span>
     </div>
-    <div class="ai-traffic-stats">
-      <span><strong>Towards JB:</strong> ${fmt(s.jb)}${jbTag}</span>
-      <span><strong>Towards SG:</strong> ${fmt(s.sg)}${sgTag}</span>
+    <div class="ai-traffic-stats ai-dir-stats">
+      <span class="ai-dir-item"><strong>Towards JB</strong> ${pill(s.jbLevel)} <span class="ai-dir-count">${fmt(s.jb)}</span></span>
+      <span class="ai-dir-item"><strong>Towards SG</strong> ${pill(s.sgLevel)} <span class="ai-dir-count">${fmt(s.sg)}</span></span>
     </div>`;
 }
 

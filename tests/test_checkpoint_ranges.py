@@ -12,7 +12,7 @@ class RangeTests(unittest.TestCase):
         summary = renderer.render_checkpoint_ai({"tuas": group}, "tuas")
         self.assertIn("Low", summary)
         self.assertIn("~30+", summary)
-        self.assertIn("Towards JB:", summary)
+        self.assertIn("Towards JB", summary)
         self.assertNotIn("Est. vehicles:", summary)
         self.assertNotIn("Est. bikes:", summary)
         for banned in ("Glare", "Contraflow", "Uncertain", "Limited view", "Queue likely"):

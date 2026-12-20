@@ -298,21 +298,21 @@ def simple_summary_html(loc, title):
     s = summarize_group(loc)
     if s["total"] is None:
         return f'<div class="ai-traffic-head"><strong>{html.escape(title)}</strong><span class="ai-status-pill">Updating</span></div><p class="ai-traffic-disclaimer">Waiting for next camera scan.</p>'
-    slug = s["level"].lower()
     jb_txt = html.escape(rough_count(s["jb"]) if s["jb"] is not None else "—")
     sg_txt = html.escape(rough_count(s["sg"]) if s["sg"] is not None else "—")
-    jb_tag = f' ({s["jb_level"]})' if s["jb_level"] != "Unavailable" else ""
-    sg_tag = f' ({s["sg_level"]})' if s["sg_level"] != "Unavailable" else ""
+    jb_slug = s["jb_level"].lower() if s["jb_level"] != "Unavailable" else "unknown"
+    sg_slug = s["sg_level"].lower() if s["sg_level"] != "Unavailable" else "unknown"
+    jb_pill = f'<span class="ai-status-pill is-{jb_slug}">{s["jb_level"]}</span>' if s["jb_level"] != "Unavailable" else ""
+    sg_pill = f'<span class="ai-status-pill is-{sg_slug}">{s["sg_level"]}</span>' if s["sg_level"] != "Unavailable" else ""
     stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
     clock = f"{stamp} SGT" if stamp != "recently" else "recently"
     return (
         f'<div class="ai-traffic-head">'
         f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· AI {html.escape(clock)}</span></div>'
-        f'<span class="ai-status-pill is-{slug}">{s["level"]}</span>'
         f'</div>'
-        f'<div class="ai-traffic-stats">'
-        f'<span><strong>Towards JB:</strong> {jb_txt}{jb_tag}</span>'
-        f'<span><strong>Towards SG:</strong> {sg_txt}{sg_tag}</span>'
+        f'<div class="ai-traffic-stats ai-dir-stats">'
+        f'<span class="ai-dir-item"><strong>Towards JB</strong> {jb_pill} <span class="ai-dir-count">{jb_txt}</span></span>'
+        f'<span class="ai-dir-item"><strong>Towards SG</strong> {sg_pill} <span class="ai-dir-count">{sg_txt}</span></span>'
         f'</div>'
     )
 

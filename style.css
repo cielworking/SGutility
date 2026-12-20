@@ -9163,3 +9163,19 @@ main .conv-input-row select { flex-shrink: 0; }
 .lane-flow .lane-cue { color: var(--muted); text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lane-flow + .lane-flow { margin-top: 3px; }
 .lane-flow [data-status] { padding-inline: 7px; }
+
+.ai-dir-stats {
+  gap: 10px 18px;
+  align-items: center;
+}
+.ai-dir-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+.ai-dir-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-weight: 600;
+}

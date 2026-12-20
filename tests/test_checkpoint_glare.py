@@ -66,10 +66,12 @@ class CheckpointGlareTests(unittest.TestCase):
         traffic = {"schema": 2, "last_updated": GENERATED, "woodlands": wood, "tuas": tuas}
         panel = mod.render_checkpoint_ai(traffic, "woodlands")
         self.assertIn("Medium", panel)
-        self.assertIn("Towards JB:", panel)
+        self.assertIn("Towards JB", panel)
         self.assertIn("~60+", panel)
-        self.assertIn("Towards SG:", panel)
+        self.assertIn("Towards SG", panel)
         self.assertIn("~10+", panel)
+        self.assertIn("is-medium", panel)
+        self.assertIn("is-low", panel)
         self.assertNotIn("Est. vehicles:", panel)
         self.assertNotIn("Est. bikes:", panel)
         for banned in ("Glare", "Contraflow", "Uncertain", "Limited view", "Queue likely"):
