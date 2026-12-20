@@ -43,6 +43,10 @@ const ctx = vm.createContext({
         woodlands_to_jb: { minutes: 54, updated_at: new Date().toISOString() },
         woodlands_to_sg: { minutes: 21, updated_at: new Date().toISOString() },
       },
+      bike_routes: {
+        woodlands_to_jb: { minutes: 19, updated_at: new Date().toISOString() },
+        woodlands_to_sg: { minutes: 16, updated_at: new Date().toISOString() },
+      },
     },
   },
   checkpointData: {},
@@ -87,10 +91,11 @@ assert.match(ctx.panel.innerHTML, /Light drizzle/);
 assert.match(ctx.panel.innerHTML, /0\.2 mm in last 5 min near Woodlands Ave 9/);
 assert.match(ctx.panel.innerHTML, /Mandai → Sembawang/);
 assert.match(ctx.panel.innerHTML, /~54m JB · ~21m SG/);
+assert.match(ctx.panel.innerHTML, /~19m JB · ~16m SG/);
 assert.match(ctx.panel.innerHTML, /data-eta-switch="car"/);
 assert.match(ctx.panel.innerHTML, /data-eta-switch="bike"/);
 assert.match(ctx.panel.innerHTML, /travelmode=driving[^>]*>Maps →<\/a>/);
-assert.match(ctx.panel.innerHTML, /travelmode=two-wheeler[^>]*>Live bike ETA →<\/a>/);
+assert.match(ctx.panel.innerHTML, /travelmode=two-wheeler[^>]*>Maps →<\/a>/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Est\. vehicles:|Est\. bikes:/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
 

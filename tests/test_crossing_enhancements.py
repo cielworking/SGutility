@@ -90,30 +90,40 @@ class CrossingEnhancementsTests(unittest.TestCase):
             self.assertEqual(mod.run(api_key="", path=path), 0)
             self.assertFalse(path.exists())
 
-            # Hard cap blocks calls at 4800/mo
+            # Hard cap blocks calls at 4800/mo (car) and 900/mo (bike)
             now = datetime(2026, 12, 20, 7, 0, tzinfo=timezone.utc)  # 15:00 SGT (peak)
             capped = {"month": "2026-12", "monthly_calls": 4798, "last_updated": None, "routes": {}}
-            ok, reason = mod.should_poll(capped, now)
+            ok, reason = mod.should_poll(capped, now, travel_mode="DRIVE")
             self.assertFalse(ok)
             self.assertIn("cap", reason)
 
-            # Adaptive intervals: peak 30m, off-peak 90m
-            self.assertEqual(mod.required_interval_minutes(datetime(2026, 12, 20, 7, 0, tzinfo=timezone.utc)), 30)
-            self.assertEqual(mod.required_interval_minutes(datetime(2026, 12, 20, 17, 0, tzinfo=timezone.utc)), 90)
+            bike_capped = {"month": "2026-12", "bike_monthly_calls": 898, "bike_last_updated": None, "bike_routes": {}}
+            ok_b, reason_b = mod.should_poll(bike_capped, now, travel_mode="TWO_WHEELER")
+            self.assertFalse(ok_b)
+            self.assertIn("cap", reason_b)
 
-            # Mock session updates routes & increments monthly_calls
+            # Adaptive intervals: car 40m/90m, bike 120m/360m
+            self.assertEqual(mod.required_interval_minutes(datetime(2026, 12, 20, 7, 0, tzinfo=timezone.utc), "DRIVE"), 40)
+            self.assertEqual(mod.required_interval_minutes(datetime(2026, 12, 20, 17, 0, tzinfo=timezone.utc), "DRIVE"), 90)
+            self.assertEqual(mod.required_interval_minutes(datetime(2026, 12, 20, 7, 0, tzinfo=timezone.utc), "TWO_WHEELER"), 120)
+            self.assertEqual(mod.required_interval_minutes(datetime(2026, 12, 20, 17, 0, tzinfo=timezone.utc), "TWO_WHEELER"), 360)
+
+            # Mock session updates BOTH car and bike routes & increments separate counters
             class FakeSession:
                 def post(self, url, json=None, headers=None, timeout=15):
                     assert headers["X-Goog-FieldMask"] == mod.FIELD_MASK
+                    secs = "1140s" if json["travelMode"] == "TWO_WHEELER" else "3240s"
                     return SimpleNamespace(
                         raise_for_status=lambda: None,
-                        json=lambda: {"routes": [{"duration": "3240s", "staticDuration": "1080s", "distanceMeters": 13800}]},
+                        json=lambda: {"routes": [{"duration": secs, "staticDuration": "1080s", "distanceMeters": 13800}]},
                     )
 
             self.assertEqual(mod.run(api_key="test-key", path=path, now_utc=now, session=FakeSession()), 0)
             saved = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(saved["monthly_calls"], 4)
+            self.assertEqual(saved["bike_monthly_calls"], 4)
             self.assertEqual(saved["routes"]["woodlands_to_jb"]["minutes"], 54)
+            self.assertEqual(saved["bike_routes"]["woodlands_to_jb"]["minutes"], 19)
             self.assertEqual(saved["routes"]["woodlands_to_jb"]["distance_km"], 13.8)
 
 

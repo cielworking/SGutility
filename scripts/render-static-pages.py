@@ -477,8 +477,8 @@ def panel_weather_note_html(weather, location_key):
     )
 
 
-def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
-    routes = (crossing_eta or {}).get("routes") or {}
+def _panel_eta_pill_html(routes_map, location_key, max_age_min, title_text, data_attr, now_utc=None):
+    routes = routes_map or {}
     jb_item = routes.get(f"{location_key}_to_jb")
     sg_item = routes.get(f"{location_key}_to_sg")
     if not jb_item and not sg_item:
@@ -496,7 +496,7 @@ def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
             age_min = (ref - dt).total_seconds() / 60.0
-            if age_min > 90:
+            if age_min > max_age_min:
                 return None
         except ValueError:
             return None
@@ -512,8 +512,30 @@ def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
     if sg_m is not None:
         parts.append(f"~{sg_m}m SG")
     return (
-        f'<span class="ai-live-eta-pill" data-panel-eta="{html.escape(location_key, quote=True)}" '
-        f'title="Google live drive estimate (road + approach)">{" · ".join(parts)}</span>'
+        f'<span class="ai-live-eta-pill" {data_attr}="{html.escape(location_key, quote=True)}" '
+        f'title="{html.escape(title_text, quote=True)}">{" · ".join(parts)}</span>'
+    )
+
+
+def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
+    return _panel_eta_pill_html(
+        (crossing_eta or {}).get("routes"),
+        location_key,
+        max_age_min=90,
+        title_text="Google live car estimate (road + approach)",
+        data_attr="data-panel-eta",
+        now_utc=now_utc,
+    )
+
+
+def panel_bike_eta_pill_html(crossing_eta, location_key, now_utc=None):
+    return _panel_eta_pill_html(
+        (crossing_eta or {}).get("bike_routes"),
+        location_key,
+        max_age_min=240,
+        title_text="Google live motorcycle estimate (updated every ~2 hr daytime)",
+        data_attr="data-panel-bike-eta",
+        now_utc=now_utc,
     )
 
 
@@ -522,7 +544,9 @@ def panel_actions_html(location_key, weather=None, crossing_eta=None):
     car_url = html.escape(urls.get("car", "https://www.google.com/maps"), quote=True)
     bike_url = html.escape(urls.get("bike", "https://www.google.com/maps"), quote=True)
     rain_pill = panel_weather_pill_html(weather, location_key)
-    eta_pill = panel_car_eta_pill_html(crossing_eta, location_key)
+    car_eta_pill = panel_car_eta_pill_html(crossing_eta, location_key)
+    bike_eta_pill = panel_bike_eta_pill_html(crossing_eta, location_key)
+    bike_link_label = "Maps →" if bike_eta_pill else "Live bike ETA →"
     loc_esc = html.escape(location_key, quote=True)
     return (
         f'<div class="ai-panel-actions" data-eta-mode="car" data-eta-panel="{loc_esc}">'
@@ -532,12 +556,12 @@ def panel_actions_html(location_key, weather=None, crossing_eta=None):
         f'<button type="button" class="ai-mode-btn is-active" data-eta-switch="car" aria-pressed="true">Car</button>'
         f'<button type="button" class="ai-mode-btn" data-eta-switch="bike" aria-pressed="false">Bike</button>'
         f'</span>'
-        f'<span class="ai-mode-view ai-mode-car">{eta_pill}'
+        f'<span class="ai-mode-view ai-mode-car">{car_eta_pill}'
         f'<a class="ai-eta-link" href="{car_url}" target="_blank" rel="noopener noreferrer" '
         f'aria-label="Open live car ETA to JB on Google Maps">Maps →</a></span>'
-        f'<span class="ai-mode-view ai-mode-bike" hidden>'
+        f'<span class="ai-mode-view ai-mode-bike" hidden>{bike_eta_pill}'
         f'<a class="ai-eta-link" href="{bike_url}" target="_blank" rel="noopener noreferrer" '
-        f'aria-label="Open live motorcycle ETA to JB on Google Maps">Live bike ETA →</a></span>'
+        f'aria-label="Open live motorcycle ETA to JB on Google Maps">{bike_link_label}</a></span>'
         f'</div>'
         f'</div>'
     )
