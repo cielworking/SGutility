@@ -367,19 +367,85 @@ def trend_badge_html(trend):
     )
 
 
-def panel_weather_pill_html(weather, location_key):
-    area_name = "Woodlands" if location_key == "woodlands" else "Tuas"
-    forecasts = ((weather or {}).get("sg_rain") or {}).get("data", {}).get("forecasts") or []
-    fc_raw = next((f.get("forecast") for f in forecasts if f.get("area") == area_name), "") or ""
-    fc_lower = fc_raw.lower()
-    if any(w in fc_lower for w in ("thundery", "heavy rain", "heavy shower")):
-        cls, text = "is-forecast", f"Showers likely (2 hr)"
-    elif any(w in fc_lower for w in ("rain", "shower", "drizzle")):
-        cls, text = "is-forecast", f"{fc_raw} (2 hr)"
-    elif fc_raw:
-        cls, text = "is-dry", f"No rain · {fc_raw}"
+WEATHER_CORRIDORS = {
+    "woodlands": {
+        "label": "BKE → Woodlands",
+        "areas": ["Mandai", "Sungei Kadut", "Woodlands", "Sembawang"],
+    },
+    "tuas": {
+        "label": "AYE → Tuas",
+        "areas": ["Jurong West", "Boon Lay", "Pioneer", "Tuas"],
+    },
+}
+
+
+def rain_intensity_label(mm):
+    if mm >= 3.0:
+        return "Heavy downpour"
+    if mm >= 1.2:
+        return "Heavy rain"
+    if mm >= 0.4:
+        return "Light rain"
+    return "Light drizzle"
+
+
+def _short_window_label(valid_period):
+    if not isinstance(valid_period, dict):
+        return ""
+    end_iso = valid_period.get("end")
+    start_iso = valid_period.get("start")
+    end_clk = short_clock_sgt(end_iso) if end_iso else ""
+    start_clk = short_clock_sgt(start_iso) if start_iso else ""
+    if end_clk == "recently":
+        end_clk = ""
+    if start_clk == "recently":
+        start_clk = ""
+    if start_clk and end_clk:
+        return f"{start_clk}–{end_clk}"
+    if end_clk:
+        return f"until {end_clk}"
+    return ""
+
+
+def _panel_weather_info(weather, location_key):
+    cfg = WEATHER_CORRIDORS.get(location_key) or {"label": "Checkpoint", "areas": []}
+    rain_data = ((weather or {}).get("sg_rain") or {}).get("data") or {}
+    forecasts = rain_data.get("forecasts") or []
+    by_area = {f.get("area"): str(f.get("forecast") or "").strip() for f in forecasts if f.get("area")}
+    window_txt = _short_window_label(rain_data.get("valid_period"))
+    rain_areas = [a for a in cfg["areas"] if any(w in by_area.get(a, "").lower() for w in ("rain", "shower", "drizzle", "thundery"))]
+    primary_fc = by_area.get("Woodlands" if location_key == "woodlands" else "Tuas", "")
+    fc_lower = primary_fc.lower()
+    if rain_areas:
+        if any(w in by_area.get(a, "").lower() for a in rain_areas for w in ("thundery", "heavy")):
+            pill_cls = "is-forecast"
+            end_only = window_txt.split("–")[-1] if "–" in window_txt else window_txt
+            pill_text = f"Showers till {end_only}" if end_only else "Showers expected"
+        else:
+            pill_cls = "is-forecast"
+            pill_text = f"{primary_fc or 'Light showers'}"
+        if len(rain_areas) == len(cfg["areas"]):
+            where_txt = f"{cfg['areas'][0]} → {cfg['areas'][-1]}"
+        else:
+            where_txt = ", ".join(rain_areas)
+        fc_name = primary_fc if any(w in fc_lower for w in ("rain", "shower", "drizzle", "thundery")) else "Showers"
+        when_part = f" ({window_txt})" if window_txt else ""
+        note_text = f"{fc_name} expected: {where_txt}{when_part}"
+    elif primary_fc:
+        pill_cls = "is-dry"
+        pill_text = f"No rain · {primary_fc}"
+        when_part = f" (until {window_txt.split('–')[-1]})" if window_txt else ""
+        note_text = f"Dry along {cfg['label']} · {primary_fc}{when_part}"
     else:
-        cls, text = "is-dry", "Weather updating"
+        pill_cls = "is-dry"
+        pill_text = "Weather updating"
+        note_text = ""
+    return {"cls": pill_cls, "pill_text": pill_text, "note_text": note_text}
+
+
+def panel_weather_pill_html(weather, location_key):
+    info = _panel_weather_info(weather, location_key)
+    cls = info["cls"]
     icon = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" '
         'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
@@ -394,8 +460,20 @@ def panel_weather_pill_html(weather, location_key):
         '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>'
     )
     return (
-        f'<span class="ai-rain-pill {cls}" data-panel-weather="{html.escape(location_key, quote=True)}">'
-        f'{icon}<span>{html.escape(text)}</span></span>'
+        f'<a class="ai-rain-pill {cls}" href="/weather/" data-panel-weather="{html.escape(location_key, quote=True)}" '
+        f'title="Open live Singapore rain radar">{icon}<span>{html.escape(info["pill_text"])}</span></a>'
+    )
+
+
+def panel_weather_note_html(weather, location_key):
+    info = _panel_weather_info(weather, location_key)
+    if not info["note_text"]:
+        return ""
+    return (
+        f'<p class="ai-weather-note" data-panel-weather-note="{html.escape(location_key, quote=True)}">'
+        f'<span>{html.escape(info["note_text"])}</span> '
+        f'<a href="/weather/">Rain map →</a>'
+        f'</p>'
     )
 
 
@@ -435,7 +513,7 @@ def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
         parts.append(f"~{sg_m}m SG")
     return (
         f'<span class="ai-live-eta-pill" data-panel-eta="{html.escape(location_key, quote=True)}" '
-        f'title="Google live drive estimate (road + approach)">Car {" · ".join(parts)}</span>'
+        f'title="Google live drive estimate (road + approach)">{" · ".join(parts)}</span>'
     )
 
 
@@ -445,14 +523,22 @@ def panel_actions_html(location_key, weather=None, crossing_eta=None):
     bike_url = html.escape(urls.get("bike", "https://www.google.com/maps"), quote=True)
     rain_pill = panel_weather_pill_html(weather, location_key)
     eta_pill = panel_car_eta_pill_html(crossing_eta, location_key)
+    loc_esc = html.escape(location_key, quote=True)
     return (
-        f'<div class="ai-panel-actions">'
+        f'<div class="ai-panel-actions" data-eta-mode="car" data-eta-panel="{loc_esc}">'
         f'{rain_pill}'
-        f'{eta_pill}'
+        f'<div class="ai-mode-group">'
+        f'<span class="ai-mode-toggle" role="group" aria-label="Travel mode">'
+        f'<button type="button" class="ai-mode-btn is-active" data-eta-switch="car" aria-pressed="true">Car</button>'
+        f'<button type="button" class="ai-mode-btn" data-eta-switch="bike" aria-pressed="false">Bike</button>'
+        f'</span>'
+        f'<span class="ai-mode-view ai-mode-car">{eta_pill}'
         f'<a class="ai-eta-link" href="{car_url}" target="_blank" rel="noopener noreferrer" '
-        f'aria-label="Open live car ETA to JB on Google Maps">Car ETA →</a>'
+        f'aria-label="Open live car ETA to JB on Google Maps">Maps →</a></span>'
+        f'<span class="ai-mode-view ai-mode-bike" hidden>'
         f'<a class="ai-eta-link" href="{bike_url}" target="_blank" rel="noopener noreferrer" '
-        f'aria-label="Open live motorcycle ETA to JB on Google Maps">Bike ETA →</a>'
+        f'aria-label="Open live motorcycle ETA to JB on Google Maps">Live bike ETA →</a></span>'
+        f'</div>'
         f'</div>'
     )
 
@@ -496,9 +582,11 @@ def render_checkpoint_ai(traffic, location_key, weather=None, history=None, cros
     cam_ts = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None)
     trends = compute_direction_trends(history, location_key, s["jb"], s["sg"], current_ts=cam_ts)
     actions = panel_actions_html(location_key, weather=weather, crossing_eta=crossing_eta)
+    weather_note = panel_weather_note_html(weather, location_key)
     return (
         f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">'
         f'{simple_summary_html(loc, title, trends=trends, actions_html=actions)}'
+        f'{weather_note}'
         f'<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>'
         f'</div>'
     )

@@ -36,14 +36,22 @@ class CrossingEnhancementsTests(unittest.TestCase):
 
     def test_panel_weather_and_car_eta_freshness(self):
         mod = load("render-static-pages.py")
-        weather = {"sg_rain": {"data": {"forecasts": [
-            {"area": "Woodlands", "forecast": "Thundery Showers"},
-            {"area": "Tuas", "forecast": "Cloudy"},
-        ]}}}
+        weather = {"sg_rain": {"data": {
+            "valid_period": {"start": "2026-12-20T15:30:00+08:00", "end": "2026-12-20T17:30:00+08:00"},
+            "forecasts": [
+                {"area": "Mandai", "forecast": "Thundery Showers"},
+                {"area": "Sungei Kadut", "forecast": "Thundery Showers"},
+                {"area": "Woodlands", "forecast": "Thundery Showers"},
+                {"area": "Sembawang", "forecast": "Thundery Showers"},
+                {"area": "Tuas", "forecast": "Cloudy"},
+            ],
+        }}}
         w_pill = mod.panel_weather_pill_html(weather, "woodlands")
+        w_note = mod.panel_weather_note_html(weather, "woodlands")
         t_pill = mod.panel_weather_pill_html(weather, "tuas")
         self.assertIn("is-forecast", w_pill)
-        self.assertIn("Showers likely (2 hr)", w_pill)
+        self.assertIn("Showers till 5:30 pm", w_pill)
+        self.assertIn("Mandai → Sembawang", w_note)
         self.assertIn("is-dry", t_pill)
         self.assertIn("No rain · Cloudy", t_pill)
 
@@ -55,7 +63,7 @@ class CrossingEnhancementsTests(unittest.TestCase):
         stale_eta = {"routes": {
             "woodlands_to_jb": {"minutes": 54, "updated_at": "2026-12-20T04:00:00Z"},
         }}
-        self.assertIn("Car ~54m JB · ~21m SG", mod.panel_car_eta_pill_html(fresh_eta, "woodlands", now_utc=now))
+        self.assertIn("~54m JB · ~21m SG", mod.panel_car_eta_pill_html(fresh_eta, "woodlands", now_utc=now))
         self.assertEqual("", mod.panel_car_eta_pill_html(stale_eta, "woodlands", now_utc=now))
 
     def test_render_checkpoint_ai_includes_eta_links(self):
@@ -69,8 +77,8 @@ class CrossingEnhancementsTests(unittest.TestCase):
             },
         }
         html_out = mod.render_checkpoint_ai(traffic, "woodlands")
-        self.assertIn("Car ETA →", html_out)
-        self.assertIn("Bike ETA →", html_out)
+        self.assertIn("data-eta-switch=\"car\"", html_out)
+        self.assertIn("data-eta-switch=\"bike\"", html_out)
         self.assertIn("travelmode=driving", html_out)
         self.assertIn("travelmode=two-wheeler", html_out)
 

@@ -1538,13 +1538,34 @@ function updateTravelBriefing(force = false) {
       const pm25Payload = pm25Res.status === "fulfilled" ? pm25Res.value : null;
 
       const readings = rainPayload?.data?.readings?.[0]?.data || [];
+      const stationMeta = rainPayload?.data?.stations || [];
+      const stationNames = Object.fromEntries(stationMeta.map(s => [s.id, s.name]));
       const byId = Object.fromEntries(readings.map(item => [item.stationId, Number(item.value || 0)]));
-      const wMm = Math.max(byId.S211 ?? 0, byId.S104 ?? 0, byId.S66 ?? 0);
-      const tMm = Math.max(byId.S115 ?? 0, byId.S132 ?? 0, byId.S180 ?? 0);
+      const wStations = [
+        ["S211", "Kranji / Woodlands"],
+        ["S104", "Woodlands Ave 9"],
+        ["S66", "Kranji Way"],
+      ];
+      const tStations = [
+        ["S115", "Tuas South"],
+        ["S132", "Tuas Checkpoint"],
+        ["S180", "Tuas Link"],
+      ];
+      const wetList = list => list
+        .map(([id, fallback]) => ({ name: stationNames[id] || fallback, mm: byId[id] ?? 0 }))
+        .filter(s => s.mm > 0)
+        .sort((a, b) => b.mm - a.mm);
+      const wWet = wetList(wStations);
+      const tWet = wetList(tStations);
+      const wMm = wWet.length ? wWet[0].mm : 0;
+      const tMm = tWet.length ? tWet[0].mm : 0;
 
-      const forecasts = fcPayload?.data?.items?.[0]?.forecasts || [];
-      const wFc = (forecasts.find(f => f.area === "Woodlands")?.forecast || "").toLowerCase();
-      const tFc = (forecasts.find(f => f.area === "Tuas")?.forecast || "").toLowerCase();
+      const fcItem = fcPayload?.data?.items?.[0] || {};
+      const forecasts = fcItem.forecasts || [];
+      const fcByArea = Object.fromEntries(forecasts.map(f => [f.area, String(f.forecast || "").trim()]));
+      const wFc = (fcByArea.Woodlands || "").toLowerCase();
+      const tFc = (fcByArea.Tuas || "").toLowerCase();
+      const validPeriod = fcItem.valid_period || null;
 
       const wRainEl = document.querySelector('[data-briefing-rain="woodlands"]');
       if (wRainEl && (readings.length || wFc)) {
@@ -1569,13 +1590,19 @@ function updateTravelBriefing(force = false) {
       window.__travelAdvisorWeather = {
         woodlands: {
           mm: wMm,
+          wet: wWet,
           fc: wFc || "partly cloudy",
+          fcByArea,
+          validPeriod,
           psi: psiMap.north,
           reg: "North",
         },
         tuas: {
           mm: tMm,
+          wet: tWet,
           fc: tFc || "partly cloudy",
+          fcByArea,
+          validPeriod,
           psi: psiMap.west,
           reg: "West",
         },
@@ -1611,10 +1638,19 @@ function paintAdvisorWeatherPills() {
     if (!info) return;
     const pill = document.querySelector(`[data-advisor-weather="${locKey}"]`);
     if (pill) pill.textContent = advisorWeatherLine(locKey, pill.textContent);
+    const state = panelWeatherState(info, locKey);
     document.querySelectorAll(`[data-panel-weather="${locKey}"]`).forEach(el => {
-      const state = panelWeatherState(info);
       el.className = `ai-rain-pill ${state.cls}`;
+      el.title = state.tooltip;
       el.innerHTML = `${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span>`;
+    });
+    document.querySelectorAll(`[data-panel-weather-note="${locKey}"]`).forEach(el => {
+      if (state.noteText) {
+        el.hidden = false;
+        el.innerHTML = `<span>${escapeHtml(state.noteText)}</span> <a href="/weather/">Rain map →</a>`;
+      } else {
+        el.hidden = true;
+      }
     });
   });
 }
@@ -1794,24 +1830,108 @@ function panelWeatherIconSvg(cls) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
 }
 
-function panelWeatherState(info) {
-  if (!info) return { cls: "is-dry", text: "Weather updating" };
+const WEATHER_CORRIDORS = {
+  woodlands: {
+    label: "BKE → Woodlands",
+    areas: ["Mandai", "Sungei Kadut", "Woodlands", "Sembawang"],
+  },
+  tuas: {
+    label: "AYE → Tuas",
+    areas: ["Jurong West", "Boon Lay", "Pioneer", "Tuas"],
+  },
+};
+
+function rainIntensityLabel(mm) {
+  if (mm >= 3.0) return "Heavy downpour";
+  if (mm >= 1.2) return "Heavy rain";
+  if (mm >= 0.4) return "Light rain";
+  return "Light drizzle";
+}
+
+function shortWindowLabel(validPeriod) {
+  if (!validPeriod || typeof validPeriod !== "object") return "";
+  const start = validPeriod.start ? shortClockSgt(validPeriod.start) : "";
+  const end = validPeriod.end ? shortClockSgt(validPeriod.end) : "";
+  if (start && end) return `${start}–${end}`;
+  if (end) return `until ${end}`;
+  return "";
+}
+
+function getPreferredEtaMode() {
+  try {
+    return window.localStorage?.getItem("sga-eta-mode") === "bike" ? "bike" : "car";
+  } catch {
+    return "car";
+  }
+}
+
+function applyEtaMode(mode) {
+  const m = mode === "bike" ? "bike" : "car";
+  document.querySelectorAll("[data-eta-panel]").forEach(container => {
+    container.dataset.etaMode = m;
+    container.querySelectorAll("[data-eta-switch]").forEach(btn => {
+      const active = btn.dataset.etaSwitch === m;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    const carView = container.querySelector(".ai-mode-car");
+    const bikeView = container.querySelector(".ai-mode-bike");
+    if (carView) carView.hidden = m !== "car";
+    if (bikeView) bikeView.hidden = m !== "bike";
+  });
+}
+
+function panelWeatherState(info, locKey = "woodlands") {
+  const defaultTooltip = "Open live Singapore rain radar";
+  if (!info) return { cls: "is-dry", text: "Weather updating", tooltip: defaultTooltip, noteText: "" };
+  const cfg = WEATHER_CORRIDORS[locKey] || { label: "Checkpoint", areas: [] };
   const mm = Number(info.mm || 0);
-  if (mm > 0) return { cls: "is-rain", text: `Raining now · ${mm.toFixed(1)} mm` };
   const fcRaw = String(info.fc || "").trim();
   const fcLower = fcRaw.toLowerCase();
-  if (/thundery|heavy rain|heavy shower/.test(fcLower)) {
-    return { cls: "is-forecast", text: "Showers likely (2 hr)" };
+  const byArea = info.fcByArea || {};
+  const rainAreas = cfg.areas.filter(a => /rain|shower|drizzle|thundery/i.test(byArea[a] || ""));
+  const windowTxt = shortWindowLabel(info.validPeriod);
+  const endOnly = windowTxt.includes("–") ? windowTxt.split("–").pop() : windowTxt;
+  const whereTxt = rainAreas.length === cfg.areas.length && cfg.areas.length > 1
+    ? `${cfg.areas[0]} → ${cfg.areas[cfg.areas.length - 1]}`
+    : rainAreas.join(", ");
+
+  if (mm > 0) {
+    const label = rainIntensityLabel(mm);
+    const wetStations = Array.isArray(info.wet) && info.wet.length
+      ? info.wet.map(s => s.name).slice(0, 2).join(" & ")
+      : (locKey === "woodlands" ? "Woodlands" : "Tuas");
+    const forecastPart = rainAreas.length
+      ? ` · Expected along ${whereTxt}${endOnly ? ` (until ${endOnly})` : ""}`
+      : (fcRaw ? ` · Next 2 hr: ${fcRaw}` : "");
+    return {
+      cls: "is-rain",
+      text: label,
+      tooltip: `${mm.toFixed(1)} mm in last 5 min near ${wetStations} · Click for live rain radar`,
+      noteText: `${label} near ${wetStations}${forecastPart}`,
+    };
   }
-  if (/rain|shower|drizzle/.test(fcLower)) {
-    const cap = fcRaw.charAt(0).toUpperCase() + fcRaw.slice(1);
-    return { cls: "is-forecast", text: `${cap} (2 hr)` };
+  if (rainAreas.length || /rain|shower|drizzle|thundery/.test(fcLower)) {
+    const cap = fcRaw ? fcRaw.charAt(0).toUpperCase() + fcRaw.slice(1) : "Showers";
+    const text = /thundery|heavy/.test(fcLower) && endOnly ? `Showers till ${endOnly}` : cap;
+    const areaPart = whereTxt || (locKey === "woodlands" ? "Woodlands" : "Tuas");
+    return {
+      cls: "is-forecast",
+      text,
+      tooltip: `${cap} expected along ${areaPart}${windowTxt ? ` (${windowTxt})` : ""} · Click for rain radar`,
+      noteText: `${cap} expected: ${areaPart}${windowTxt ? ` (${windowTxt})` : ""}`,
+    };
   }
   if (fcRaw) {
     const cap = fcRaw.charAt(0).toUpperCase() + fcRaw.slice(1);
-    return { cls: "is-dry", text: `No rain · ${cap}` };
+    return {
+      cls: "is-dry",
+      text: `No rain · ${cap}`,
+      tooltip: `No rain on nearest gauge · ${cap}${endOnly ? ` until ${endOnly}` : ""}`,
+      noteText: `Dry along ${cfg.label} · ${cap}${endOnly ? ` (until ${endOnly})` : ""}`,
+    };
   }
-  return { cls: "is-dry", text: "No rain" };
+  return { cls: "is-dry", text: "No rain", tooltip: defaultTooltip, noteText: "" };
 }
 
 function computeDirectionTrends(locKey, currentJb, currentSg, currentTs) {
@@ -1868,7 +1988,14 @@ function panelCarEtaPillHtml(locKey) {
   const parts = [];
   if (jbM !== null) parts.push(`~${jbM}m JB`);
   if (sgM !== null) parts.push(`~${sgM}m SG`);
-  return `<span class="ai-live-eta-pill" data-panel-eta="${escapeHtml(locKey)}" title="Google live drive estimate (road + approach)">Car ${escapeHtml(parts.join(" · "))}</span>`;
+  return `<span class="ai-live-eta-pill" data-panel-eta="${escapeHtml(locKey)}" title="Google live drive estimate (road + approach)">${escapeHtml(parts.join(" · "))}</span>`;
+}
+
+function panelWeatherNoteHtml(locKey) {
+  const info = window.__travelAdvisorWeather?.[locKey];
+  const state = panelWeatherState(info, locKey);
+  if (!state.noteText) return `<p class="ai-weather-note" data-panel-weather-note="${escapeHtml(locKey)}" hidden></p>`;
+  return `<p class="ai-weather-note" data-panel-weather-note="${escapeHtml(locKey)}"><span>${escapeHtml(state.noteText)}</span> <a href="/weather/">Rain map →</a></p>`;
 }
 
 function panelActionsHtml(locKey) {
@@ -1876,9 +2003,11 @@ function panelActionsHtml(locKey) {
   const carUrl = escapeHtml(urls.car || "https://www.google.com/maps");
   const bikeUrl = escapeHtml(urls.bike || "https://www.google.com/maps");
   const info = window.__travelAdvisorWeather?.[locKey];
-  const state = panelWeatherState(info);
-  const rainPill = `<span class="ai-rain-pill ${state.cls}" data-panel-weather="${escapeHtml(locKey)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></span>`;
-  return `<div class="ai-panel-actions">${rainPill}${panelCarEtaPillHtml(locKey)}<a class="ai-eta-link" href="${carUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live car ETA to JB on Google Maps">Car ETA →</a><a class="ai-eta-link" href="${bikeUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live motorcycle ETA to JB on Google Maps">Bike ETA →</a></div>`;
+  const state = panelWeatherState(info, locKey);
+  const mode = getPreferredEtaMode();
+  const carActive = mode === "car";
+  const rainPill = `<a class="ai-rain-pill ${state.cls}" href="/weather/" data-panel-weather="${escapeHtml(locKey)}" title="${escapeHtml(state.tooltip)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></a>`;
+  return `<div class="ai-panel-actions" data-eta-mode="${mode}" data-eta-panel="${escapeHtml(locKey)}">${rainPill}<div class="ai-mode-group"><span class="ai-mode-toggle" role="group" aria-label="Travel mode"><button type="button" class="ai-mode-btn${carActive ? " is-active" : ""}" data-eta-switch="car" aria-pressed="${carActive ? "true" : "false"}">Car</button><button type="button" class="ai-mode-btn${!carActive ? " is-active" : ""}" data-eta-switch="bike" aria-pressed="${!carActive ? "true" : "false"}">Bike</button></span><span class="ai-mode-view ai-mode-car"${carActive ? "" : " hidden"}>${panelCarEtaPillHtml(locKey)}<a class="ai-eta-link" href="${carUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live car ETA to JB on Google Maps">Maps →</a></span><span class="ai-mode-view ai-mode-bike"${!carActive ? "" : " hidden"}><a class="ai-eta-link" href="${bikeUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live motorcycle ETA to JB on Google Maps">Live bike ETA →</a></span></div></div>`;
 }
 
 function ensureCheckpointPanelExtras() {
@@ -2002,8 +2131,21 @@ function renderLegacyCheckpointPanels() {
     const camTs = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
     const trends = computeDirectionTrends(key, s.jb, s.sg, camTs);
     panel.innerHTML = simpleSummaryHtml(loc, title, trends, panelActionsHtml(key)) +
+      panelWeatherNoteHtml(key) +
       '<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>';
   });
+  if (!window.__etaModeBound && typeof document.addEventListener === "function") {
+    window.__etaModeBound = true;
+    document.addEventListener("click", event => {
+      const btn = event.target?.closest?.("[data-eta-switch]");
+      if (!btn) return;
+      const mode = btn.dataset.etaSwitch === "bike" ? "bike" : "car";
+      try {
+        window.localStorage?.setItem("sga-eta-mode", mode);
+      } catch {}
+      applyEtaMode(mode);
+    });
+  }
   ensureCheckpointPanelExtras();
 }
 

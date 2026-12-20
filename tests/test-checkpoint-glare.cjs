@@ -20,7 +20,20 @@ const ctx = vm.createContext({
     __travelRainFetched: true,
     __panelExtrasLoaded: true,
     __travelAdvisorWeather: {
-      woodlands: { mm: 2.4, fc: "thundery showers", psi: 25, reg: "North" },
+      woodlands: {
+        mm: 0.2,
+        wet: [{ name: "Woodlands Ave 9", mm: 0.2 }],
+        fc: "thundery showers",
+        fcByArea: {
+          Mandai: "Thundery Showers",
+          "Sungei Kadut": "Thundery Showers",
+          Woodlands: "Thundery Showers",
+          Sembawang: "Thundery Showers",
+        },
+        validPeriod: { start: "2026-12-20T15:30:00+08:00", end: "2026-12-20T17:30:00+08:00" },
+        psi: 25,
+        reg: "North",
+      },
     },
     __checkpointHistorySnapshots: [
       { timestamp_sgt: "2026-12-20T07:31:14+08:00", woodlands_to_jb: 50, woodlands_to_sg: 12 },
@@ -70,10 +83,14 @@ assert.match(ctx.panel.innerHTML, /Towards JB<\/strong>.*is-medium">Medium<\/spa
 assert.match(ctx.panel.innerHTML, /Towards SG<\/strong>.*is-low">Low<\/span>.*~10\+/);
 assert.match(ctx.panel.innerHTML, /ai-trend is-up[^>]*>↑<\/span>/);
 assert.match(ctx.panel.innerHTML, /ai-trend is-flat[^>]*>→<\/span>/);
-assert.match(ctx.panel.innerHTML, /Raining now · 2\.4 mm/);
-assert.match(ctx.panel.innerHTML, /Car ~54m JB · ~21m SG/);
-assert.match(ctx.panel.innerHTML, /travelmode=driving[^>]*>Car ETA →<\/a>/);
-assert.match(ctx.panel.innerHTML, /travelmode=two-wheeler[^>]*>Bike ETA →<\/a>/);
+assert.match(ctx.panel.innerHTML, /Light drizzle/);
+assert.match(ctx.panel.innerHTML, /0\.2 mm in last 5 min near Woodlands Ave 9/);
+assert.match(ctx.panel.innerHTML, /Mandai → Sembawang/);
+assert.match(ctx.panel.innerHTML, /~54m JB · ~21m SG/);
+assert.match(ctx.panel.innerHTML, /data-eta-switch="car"/);
+assert.match(ctx.panel.innerHTML, /data-eta-switch="bike"/);
+assert.match(ctx.panel.innerHTML, /travelmode=driving[^>]*>Maps →<\/a>/);
+assert.match(ctx.panel.innerHTML, /travelmode=two-wheeler[^>]*>Live bike ETA →<\/a>/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Est\. vehicles:|Est\. bikes:/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
 
