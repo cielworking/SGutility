@@ -1882,7 +1882,7 @@ function applyEtaMode(mode) {
 }
 
 function panelWeatherState(info, locKey = "woodlands") {
-  const defaultTooltip = "Open live Singapore rain radar";
+  const defaultTooltip = "Live weather status";
   if (!info) return { cls: "is-dry", text: "Weather updating", tooltip: defaultTooltip, noteText: "" };
   const cfg = WEATHER_CORRIDORS[locKey] || { label: "Checkpoint", areas: [] };
   const mm = Number(info.mm || 0);
@@ -1907,7 +1907,7 @@ function panelWeatherState(info, locKey = "woodlands") {
     return {
       cls: "is-rain",
       text: label,
-      tooltip: `${mm.toFixed(1)} mm in last 5 min near ${wetStations} · Click for live rain radar`,
+      tooltip: `${mm.toFixed(1)} mm in last 5 min near ${wetStations}`,
       noteText: `${label} near ${wetStations}${forecastPart}`,
     };
   }
@@ -1918,7 +1918,7 @@ function panelWeatherState(info, locKey = "woodlands") {
     return {
       cls: "is-forecast",
       text,
-      tooltip: `${cap} expected along ${areaPart}${windowTxt ? ` (${windowTxt})` : ""} · Click for rain radar`,
+      tooltip: `${cap} expected along ${areaPart}${windowTxt ? ` (${windowTxt})` : ""}`,
       noteText: `${cap} expected: ${areaPart}${windowTxt ? ` (${windowTxt})` : ""}`,
     };
   }
@@ -2028,7 +2028,7 @@ function panelActionsHtml(locKey) {
   const carEta = panelCarEtaPillHtml(locKey);
   const bikeEta = panelBikeEtaPillHtml(locKey);
   const bikeLinkLabel = bikeEta ? "Maps →" : "Live bike ETA →";
-  const rainPill = `<a class="ai-rain-pill ${state.cls}" href="/weather/" data-panel-weather="${escapeHtml(locKey)}" title="${escapeHtml(state.tooltip)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></a>`;
+  const rainPill = `<span class="ai-rain-pill ${state.cls}" data-panel-weather="${escapeHtml(locKey)}" title="${escapeHtml(state.tooltip)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></span>`;
   return `<div class="ai-panel-actions" data-eta-mode="${mode}" data-eta-panel="${escapeHtml(locKey)}">${rainPill}<div class="ai-mode-group"><span class="ai-mode-toggle" role="group" aria-label="Travel mode"><button type="button" class="ai-mode-btn${carActive ? " is-active" : ""}" data-eta-switch="car" aria-pressed="${carActive ? "true" : "false"}">Car</button><button type="button" class="ai-mode-btn${!carActive ? " is-active" : ""}" data-eta-switch="bike" aria-pressed="${!carActive ? "true" : "false"}">Bike</button></span><span class="ai-mode-view ai-mode-car"${carActive ? "" : " hidden"}>${carEta}<a class="ai-eta-link" href="${carUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live car ETA to JB on Google Maps">Maps →</a></span><span class="ai-mode-view ai-mode-bike"${!carActive ? "" : " hidden"}>${bikeEta}<a class="ai-eta-link" href="${bikeUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live motorcycle ETA to JB on Google Maps">${bikeLinkLabel}</a></span></div></div>`;
 }
 

@@ -460,8 +460,8 @@ def panel_weather_pill_html(weather, location_key):
         '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>'
     )
     return (
-        f'<a class="ai-rain-pill {cls}" href="/weather/" data-panel-weather="{html.escape(location_key, quote=True)}" '
-        f'title="Open live Singapore rain radar">{icon}<span>{html.escape(info["pill_text"])}</span></a>'
+        f'<span class="ai-rain-pill {cls}" data-panel-weather="{html.escape(location_key, quote=True)}">'
+        f'{icon}<span>{html.escape(info["pill_text"])}</span></span>'
     )
 
 
