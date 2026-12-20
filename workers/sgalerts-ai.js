@@ -13,14 +13,20 @@ const LOCATIONS = {
     "4713": [1.347645829, 103.6366955],
 };
 
-const MODEL_VERSION = "v18-dfine-m";
+const MODEL_VERSION = "v19-dfine-m-bridge-cap";
 const MAIN = {woodlands: ["2701", "2702"], tuas: ["4703", "4713"]};
 
-function levelFromCount(n, lowMax = 25, medMax = 60) {
+function levelFromCount(n, lowMax = 35, medMax = 75) {
   if (!Number.isSafeInteger(n) || n < 0) return "Unavailable";
   if (n <= lowMax) return "Low";
   if (n <= medMax) return "Medium";
   return "Heavy";
+}
+
+function busiestLevel(...levels) {
+  const rank = { Low: 0, Medium: 1, Heavy: 2 };
+  const valid = levels.filter(l => l in rank);
+  return valid.length ? valid.reduce((a, b) => (rank[b] > rank[a] ? b : a)) : "Unavailable";
 }
 
 function checkedGroup(group, ids, now) {
@@ -41,7 +47,7 @@ function checkedGroup(group, ids, now) {
       const val = source?.[d];
       const known = fresh && Number.isSafeInteger(val) && val >= 0;
       cam[d] = known ? val : null;
-      cam[d + "_status"] = known ? levelFromCount(val, 25, 60) : "Unavailable";
+      cam[d + "_status"] = known ? levelFromCount(val, 35, 75) : "Unavailable";
     }
     return cam;
   });
@@ -61,9 +67,9 @@ function checkedGroup(group, ids, now) {
   result.towards_jb = jb;
   result.towards_sg = sg;
   result.total_vehicles = total;
-  result.towards_jb_status = levelFromCount(jb, 25, 60);
-  result.towards_sg_status = levelFromCount(sg, 25, 60);
-  result.status = levelFromCount(total, 40, 90);
+  result.towards_jb_status = levelFromCount(jb, 35, 75);
+  result.towards_sg_status = levelFromCount(sg, 35, 75);
+  result.status = busiestLevel(result.towards_jb_status, result.towards_sg_status);
   return result;
 }
 

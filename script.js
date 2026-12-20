@@ -1717,11 +1717,17 @@ function laneReadings(group, { compact = false, title = "Traffic estimates" } = 
   return `${header}<span class="lane-cameras">${blocks}</span>`;
 }
 
-function trafficLevel(count, lowMax = 25, medMax = 60) {
+function trafficLevel(count, lowMax = 35, medMax = 75) {
   if (!Number.isSafeInteger(count) || count < 0) return "Unavailable";
   if (count <= lowMax) return "Low";
   if (count <= medMax) return "Medium";
   return "Heavy";
+}
+
+function busiestLevel(...levels) {
+  const rank = { Low: 0, Medium: 1, Heavy: 2 };
+  const valid = levels.filter(l => l in rank);
+  return valid.length ? valid.reduce((a, b) => (rank[b] > rank[a] ? b : a)) : "Unavailable";
 }
 
 function summarizeCheckpoint(loc) {
@@ -1757,7 +1763,9 @@ function summarizeCheckpoint(loc) {
     vehicles = jb + sg;
     total = jb + sg;
   }
-  return { jb, sg, vehicles, bikes, total, level: total !== null ? trafficLevel(total, 40, 90) : "Unavailable" };
+  const jbLevel = jb !== null ? trafficLevel(jb, 35, 75) : "Unavailable";
+  const sgLevel = sg !== null ? trafficLevel(sg, 35, 75) : "Unavailable";
+  return { jb, sg, jbLevel, sgLevel, vehicles, bikes, total, level: busiestLevel(jbLevel, sgLevel) };
 }
 
 function simpleSummaryHtml(loc, title) {
@@ -1769,13 +1777,15 @@ function simpleSummaryHtml(loc, title) {
   const stamp = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
   const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
+  const jbTag = s.jbLevel !== "Unavailable" ? ` (${s.jbLevel})` : "";
+  const sgTag = s.sgLevel !== "Unavailable" ? ` (${s.sgLevel})` : "";
   return `<div class="ai-traffic-head">
-      <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· ${escapeHtml(clock)}</span></div>
+      <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span></div>
       <span class="ai-status-pill is-${slug}">${s.level}</span>
     </div>
     <div class="ai-traffic-stats">
-      <span><strong>Towards JB:</strong> ${fmt(s.jb)}</span>
-      <span><strong>Towards SG:</strong> ${fmt(s.sg)}</span>
+      <span><strong>Towards JB:</strong> ${fmt(s.jb)}${jbTag}</span>
+      <span><strong>Towards SG:</strong> ${fmt(s.sg)}${sgTag}</span>
     </div>`;
 }
 

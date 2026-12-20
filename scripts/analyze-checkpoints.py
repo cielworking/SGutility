@@ -995,12 +995,18 @@ def bridge_night(img, detections, riders):
 
 
 
-def traffic_level(count: int, low_max: int = 25, medium_max: int = 60) -> str:
+def traffic_level(count: int, low_max: int = 35, medium_max: int = 75) -> str:
     if count <= low_max:
         return "Low"
     if count <= medium_max:
         return "Medium"
     return "Heavy"
+
+
+def busiest_level(*levels: str) -> str:
+    order = {"Low": 0, "Medium": 1, "Heavy": 2}
+    valid = [lv for lv in levels if lv in order]
+    return max(valid, key=lambda lv: order[lv]) if valid else "Unavailable"
 
 
 def analyze_camera(sess, cam, save_samples_dir):
@@ -1054,7 +1060,7 @@ def analyze_camera(sess, cam, save_samples_dir):
         counts[VEHICLE_CLASSES[cls]] += 1
 
     dir_counts = {d: sum(1 for fd, _, _, _ in found if fd == d) for d in lanes}
-    statuses = {d: traffic_level(dir_counts[d], 25, 60) for d in lanes}
+    statuses = {d: traffic_level(dir_counts[d], 35, 75) for d in lanes}
     result = dict(
         camera_id=cid,
         label=LABELS[cid],
@@ -1084,6 +1090,8 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     towards_sg = sum(int(c.get("towards_sg") or 0) for c in ok_rows if isinstance(c.get("towards_sg"), int))
     total = sum(counts.values())
     weighted = counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"])
+    jb_status = traffic_level(towards_jb, 35, 75)
+    sg_status = traffic_level(towards_sg, 35, 75)
     return dict(
         cameras=rows,
         schema=2,
@@ -1092,10 +1100,10 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
         counts=counts,
         towards_jb_count_reason=None,
         towards_jb=towards_jb,
-        towards_jb_status=traffic_level(towards_jb, 25, 60),
+        towards_jb_status=jb_status,
         towards_sg=towards_sg,
-        towards_sg_status=traffic_level(towards_sg, 25, 60),
-        status=traffic_level(total, 40, 90),
+        towards_sg_status=sg_status,
+        status=busiest_level(jb_status, sg_status),
     )
 
 

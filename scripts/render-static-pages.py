@@ -248,7 +248,7 @@ def saved_lanes(group):
     return '<strong>Last recorded traffic</strong><span class="lane-cameras">' + "".join(lines) + "</span>"
 
 
-def traffic_level(count, low_max=25, med_max=60):
+def traffic_level(count, low_max=35, med_max=75):
     if type(count) is not int or count < 0:
         return "Unavailable"
     if count <= low_max:
@@ -256,6 +256,12 @@ def traffic_level(count, low_max=25, med_max=60):
     if count <= med_max:
         return "Medium"
     return "Heavy"
+
+
+def busiest_level(*levels):
+    order = {"Low": 0, "Medium": 1, "Heavy": 2}
+    valid = [lv for lv in levels if lv in order]
+    return max(valid, key=lambda lv: order[lv]) if valid else "Unavailable"
 
 
 def summarize_group(loc):
@@ -282,8 +288,10 @@ def summarize_group(loc):
         total = jb + sg
     else:
         vehicles = bikes = total = None
-    level = traffic_level(total, 40, 90) if total is not None else "Unavailable"
-    return dict(jb=jb, sg=sg, vehicles=vehicles, bikes=bikes, total=total, level=level)
+    jb_level = traffic_level(jb, 35, 75) if jb is not None else "Unavailable"
+    sg_level = traffic_level(sg, 35, 75) if sg is not None else "Unavailable"
+    level = busiest_level(jb_level, sg_level)
+    return dict(jb=jb, sg=sg, jb_level=jb_level, sg_level=sg_level, vehicles=vehicles, bikes=bikes, total=total, level=level)
 
 
 def simple_summary_html(loc, title):
@@ -293,16 +301,18 @@ def simple_summary_html(loc, title):
     slug = s["level"].lower()
     jb_txt = html.escape(rough_count(s["jb"]) if s["jb"] is not None else "—")
     sg_txt = html.escape(rough_count(s["sg"]) if s["sg"] is not None else "—")
+    jb_tag = f' ({s["jb_level"]})' if s["jb_level"] != "Unavailable" else ""
+    sg_tag = f' ({s["sg_level"]})' if s["sg_level"] != "Unavailable" else ""
     stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
     clock = f"{stamp} SGT" if stamp != "recently" else "recently"
     return (
         f'<div class="ai-traffic-head">'
-        f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· {html.escape(clock)}</span></div>'
+        f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· AI {html.escape(clock)}</span></div>'
         f'<span class="ai-status-pill is-{slug}">{s["level"]}</span>'
         f'</div>'
         f'<div class="ai-traffic-stats">'
-        f'<span><strong>Towards JB:</strong> {jb_txt}</span>'
-        f'<span><strong>Towards SG:</strong> {sg_txt}</span>'
+        f'<span><strong>Towards JB:</strong> {jb_txt}{jb_tag}</span>'
+        f'<span><strong>Towards SG:</strong> {sg_txt}{sg_tag}</span>'
         f'</div>'
     )
 

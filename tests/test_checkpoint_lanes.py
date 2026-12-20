@@ -96,7 +96,9 @@ class LaneTests(unittest.TestCase):
 
     def test_traffic_level_thresholds(self):
         self.assertEqual(self.mod.traffic_level(0), "Low")
-        self.assertEqual(self.mod.traffic_level(25), "Low")
-        self.assertEqual(self.mod.traffic_level(26), "Medium")
-        self.assertEqual(self.mod.traffic_level(60), "Medium")
-        self.assertEqual(self.mod.traffic_level(61), "Heavy")
+        self.assertEqual(self.mod.traffic_level(35), "Low")
+        self.assertEqual(self.mod.traffic_level(36), "Medium")
+        self.assertEqual(self.mod.traffic_level(75), "Medium")
+        self.assertEqual(self.mod.traffic_level(76), "Heavy")
+        self.assertEqual(self.mod.busiest_level("Low", "Heavy"), "Heavy")
+        self.assertEqual(self.mod.busiest_level("Low", "Medium"), "Medium")
