@@ -516,7 +516,6 @@ def camera_views(checkpoints, key, traffic, *, preview=False):
   <div class="camera-data">
     <span class="camera-photo-time">Photo {clock}</span>
   </div>
-  <details class="camera-guide"><summary>Lane guide</summary><p>{guide}</p></details>
 </article>""")
     return ('<div class="camera-views">' + "\n".join(cards) + '</div>'
             '<p class="camera-footnote">Photos from LTA OneMotoring / data.gov.sg. Times in SGT.</p>')
@@ -1485,10 +1484,10 @@ def main():
         set_camera_preload(filename, cameras[0].get("image") if cameras else "")
     weather_path = DATA / "weather.json"
     weather = json.loads(weather_path.read_text(encoding="utf-8")) if weather_path.exists() else {}
-    if traffic:
+    if traffic and "<!-- STATIC:TRAVEL-ADVISOR:START -->" in (ROOT / "travel.html").read_text(encoding="utf-8"):
         replace_static_block("travel.html", "TRAVEL-ADVISOR", render_travel_advisor(traffic, weather=weather))
-    replace_static_block("travel.html", "TRAVEL-WOODLANDS-CAMS", camera_views(checkpoints, "woodlands", traffic, preview=True))
-    replace_static_block("travel.html", "TRAVEL-TUAS-CAMS", camera_views(checkpoints, "tuas", traffic, preview=True))
+    replace_static_block("travel.html", "TRAVEL-WOODLANDS-CAMS", render_checkpoint_ai(traffic, "woodlands") + camera_views(checkpoints, "woodlands", traffic, preview=True))
+    replace_static_block("travel.html", "TRAVEL-TUAS-CAMS", render_checkpoint_ai(traffic, "tuas") + camera_views(checkpoints, "tuas", traffic, preview=True))
     replace_static_block("singapore-petrol-prices.html", "PETROL", render_petrol(petrol))
     replace_static_block("latest-coe-prices.html", "COE", render_coe(coe))
     replace_static_block("bto-launches.html", "BTO", render_bto(bto))

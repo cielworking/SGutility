@@ -141,45 +141,89 @@
         <a class="detail-link" href="/guides/causeway-year-end-school-holidays.html">Holiday timing guide →</a>
       </div>
 
-      <section class="surface-card specialist-data-card sga-hub-card" aria-label="Live Woodlands and Tuas Crossing Hub">
-        <div class="sga-hub-panel">
+      <section id="checkpointResult" class="surface-card specialist-data-card" data-checkpoint-teaser="dual">
+        <div id="cp-panel-woodlands">
           <div class="section-header section-header-row">
             <div class="section-title">
               <div>
-                <p class="eyebrow">Live AI Route Comparison</p>
-                <h2>Woodlands vs Tuas: Which Crossing Now?</h2>
+                <h2>Woodlands Checkpoint</h2>
               </div>
             </div>
             <div class="card-actions">
-              <button onclick="refreshCheckpointData(true)" class="button button-secondary refresh-btn" type="button">↻ Refresh cams</button>
+              <button onclick="refreshCheckpointData(true)" class="button button-secondary refresh-btn" type="button">↻ Refresh</button>
+              <a class="detail-link" href="/woodlands-checkpoint.html">All cameras →</a>
             </div>
           </div>
-          <div class="travel-advisor-card" data-travel-advisor>
-          <!-- STATIC:TRAVEL-ADVISOR:START -->
-<div class="ai-traffic-head">
-      <div>
-        <span class="ai-traffic-kicker">Which Crossing Now? · Rough Estimate</span>
-        <strong>Lighter to JB: Tuas (~60+ vs ~70+)</strong>
-      </div>
-    </div>
-    <div class="travel-advisor-grid">
-      <div class="travel-route-box">
-        <div class="ai-traffic-head"><div><strong>Woodlands</strong> <span class="ai-traffic-time">· 7:59 am SGT</span></div><span class="ai-status-pill is-heavy">Heavy</span></div><div class="ai-traffic-stats"><span><strong>Towards JB:</strong> ~70+</span><span><strong>Towards SG:</strong> ~20+</span><span><strong>Est. vehicles:</strong> ~90+</span><span><strong>Est. bikes:</strong> &lt;10</span></div>
-        <span class="travel-route-weather" data-advisor-weather="woodlands">2hr outlook: cloudy · North PSI 28 (Good)</span>
-        <a class="detail-link" href="/woodlands-checkpoint.html">All Woodlands cameras →</a>
-      </div>
-      <div class="travel-route-box is-recommended">
-        <div class="ai-traffic-head"><div><strong>Tuas</strong> <span class="ai-traffic-time">· 7:59 am SGT</span></div><span class="ai-status-pill is-heavy">Heavy</span></div><div class="ai-traffic-stats"><span><strong>Towards JB:</strong> ~60+</span><span><strong>Towards SG:</strong> &lt;10</span><span><strong>Est. vehicles:</strong> ~60+</span><span><strong>Est. bikes:</strong> ~10+</span></div>
-        <span class="travel-route-weather" data-advisor-weather="tuas">2hr outlook: cloudy · West PSI 27 (Good)</span>
-        <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
-      </div>
-    </div>
-    <p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>
-<!-- STATIC:TRAVEL-ADVISOR:END -->
+          <!-- STATIC:TRAVEL-WOODLANDS-CAMS:START -->
+<div class="ai-traffic-panel" data-checkpoint-ai="woodlands"><div class="ai-traffic-head"><div><strong>Woodlands Checkpoint</strong> <span class="ai-traffic-time">· 7:59 am SGT</span></div><span class="ai-status-pill is-heavy">Heavy</span></div><div class="ai-traffic-stats"><span><strong>Towards JB:</strong> ~70+</span><span><strong>Towards SG:</strong> ~20+</span><span><strong>Est. vehicles:</strong> ~90+</span><span><strong>Est. bikes:</strong> &lt;10</span></div><p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p></div><div class="camera-views"><article class="camera-view">
+  <h3>Causeway <span>Camera 2701</span></h3>
+  <button class="checkpoint-camera" type="button" data-camera-id="2701" aria-label="Enlarge Causeway camera 2701"
+          onclick="openImageModal(this.querySelector('img').src, 'Woodlands Checkpoint - Camera 2701', this)">
+    <img src="https://datamall.lta.gov.sg/trafficsmart/images/2701_0757_20261220075900_820fa5.jpg" alt="Causeway traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" fetchpriority="high" decoding="async">
+    <span class="camera-error">Photo unavailable</span>
+    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+  </button>
+  <div class="camera-data">
+    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
+  </div>
+</article>
+<article class="camera-view">
+  <h3>Woodlands BKE <span>Camera 2702</span></h3>
+  <button class="checkpoint-camera" type="button" data-camera-id="2702" aria-label="Enlarge Woodlands BKE camera 2702"
+          onclick="openImageModal(this.querySelector('img').src, 'Woodlands Checkpoint - Camera 2702', this)">
+    <img src="https://datamall.lta.gov.sg/trafficsmart/images/2702_0758_20261220075900_5653a5.jpg" alt="Woodlands BKE traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" loading="lazy" decoding="async">
+    <span class="camera-error">Photo unavailable</span>
+    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+  </button>
+  <div class="camera-data">
+    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
+  </div>
+</article></div><p class="camera-footnote">Photos from LTA OneMotoring / data.gov.sg. Times in SGT.</p>
+<!-- STATIC:TRAVEL-WOODLANDS-CAMS:END -->
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 28px 0;">
+
+        <div id="cp-panel-tuas">
+          <div class="section-header section-header-row">
+            <div class="section-title">
+              <div>
+                <h2>Tuas Checkpoint</h2>
+              </div>
+            </div>
+            <a class="detail-link" href="/tuas-checkpoint.html">All cameras →</a>
           </div>
+          <!-- STATIC:TRAVEL-TUAS-CAMS:START -->
+<div class="ai-traffic-panel" data-checkpoint-ai="tuas"><div class="ai-traffic-head"><div><strong>Tuas Checkpoint</strong> <span class="ai-traffic-time">· 7:59 am SGT</span></div><span class="ai-status-pill is-heavy">Heavy</span></div><div class="ai-traffic-stats"><span><strong>Towards JB:</strong> ~60+</span><span><strong>Towards SG:</strong> &lt;10</span><span><strong>Est. vehicles:</strong> ~60+</span><span><strong>Est. bikes:</strong> ~10+</span></div><p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p></div><div class="camera-views"><article class="camera-view">
+  <h3>Second Link <span>Camera 4703</span></h3>
+  <button class="checkpoint-camera" type="button" data-camera-id="4703" aria-label="Enlarge Second Link camera 4703"
+          onclick="openImageModal(this.querySelector('img').src, 'Tuas Checkpoint - Camera 4703', this)">
+    <img src="https://datamall.lta.gov.sg/trafficsmart/images/4703_0758_20261220075900_feeeff.jpg" alt="Second Link traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" loading="lazy" decoding="async">
+    <span class="camera-error">Photo unavailable</span>
+    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+  </button>
+  <div class="camera-data">
+    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
+  </div>
+</article>
+<article class="camera-view">
+  <h3>Johor approach <span>Camera 4713</span></h3>
+  <button class="checkpoint-camera" type="button" data-camera-id="4713" aria-label="Enlarge Johor approach camera 4713"
+          onclick="openImageModal(this.querySelector('img').src, 'Tuas Checkpoint - Camera 4713', this)">
+    <img src="https://datamall.lta.gov.sg/trafficsmart/images/4713_0758_20261220075900_fd1069.jpg" alt="Johor approach traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" loading="lazy" decoding="async">
+    <span class="camera-error">Photo unavailable</span>
+    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+  </button>
+  <div class="camera-data">
+    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
+  </div>
+</article></div><p class="camera-footnote">Photos from LTA OneMotoring / data.gov.sg. Times in SGT.</p>
+<!-- STATIC:TRAVEL-TUAS-CAMS:END -->
+        </div>
+      </section>
 
-          <div class="sga-hub-divider" role="separator"></div>
-
+      <section class="surface-card specialist-data-card sga-hub-card" aria-label="Live lane reports and crossing details">
+        <div class="sga-hub-panel">
           <div class="lane-reports-section" data-lane-reports="all" aria-label="Anonymous live Woodlands and Tuas lane inspection reports"></div>
 
           <details class="sga-conditions-drawer">
@@ -296,88 +340,6 @@
           <div id="tp-svg-mount"></div>
         </div>
         <div class="tp-legend" id="tp-legend"></div>
-      </section>
-
-      <section id="checkpointResult" class="surface-card specialist-data-card" data-checkpoint-teaser="dual">
-        <div id="cp-panel-woodlands">
-          <div class="section-header section-header-row">
-            <div class="section-title">
-              <div>
-                <h2>Woodlands Checkpoint</h2>
-              </div>
-            </div>
-            <a class="detail-link" href="/woodlands-checkpoint.html">All cameras →</a>
-          </div>
-          <!-- STATIC:TRAVEL-WOODLANDS-CAMS:START -->
-<div class="camera-views"><article class="camera-view">
-  <h3>Causeway <span>Camera 2701</span></h3>
-  <button class="checkpoint-camera" type="button" data-camera-id="2701" aria-label="Enlarge Causeway camera 2701"
-          onclick="openImageModal(this.querySelector('img').src, 'Woodlands Checkpoint - Camera 2701', this)">
-    <img src="https://datamall.lta.gov.sg/trafficsmart/images/2701_0757_20261220075900_820fa5.jpg" alt="Causeway traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" fetchpriority="high" decoding="async">
-    <span class="camera-error">Photo unavailable</span>
-    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
-  </button>
-  <div class="camera-data">
-    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
-  </div>
-  <details class="camera-guide"><summary>Lane guide</summary><p>Look towards the far end of the bridge for queues entering JB.</p></details>
-</article>
-<article class="camera-view">
-  <h3>Woodlands BKE <span>Camera 2702</span></h3>
-  <button class="checkpoint-camera" type="button" data-camera-id="2702" aria-label="Enlarge Woodlands BKE camera 2702"
-          onclick="openImageModal(this.querySelector('img').src, 'Woodlands Checkpoint - Camera 2702', this)">
-    <img src="https://datamall.lta.gov.sg/trafficsmart/images/2702_0758_20261220075900_5653a5.jpg" alt="Woodlands BKE traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" loading="lazy" decoding="async">
-    <span class="camera-error">Photo unavailable</span>
-    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
-  </button>
-  <div class="camera-data">
-    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
-  </div>
-  <details class="camera-guide"><summary>Lane guide</summary><p>The right ramp leads to JB. The lanes on the left lead to the BKE.</p></details>
-</article></div><p class="camera-footnote">Photos from LTA OneMotoring / data.gov.sg. Times in SGT.</p>
-<!-- STATIC:TRAVEL-WOODLANDS-CAMS:END -->
-        </div>
-
-        <hr style="border: 0; border-top: 1px solid var(--border); margin: 28px 0;">
-
-        <div id="cp-panel-tuas">
-          <div class="section-header section-header-row">
-            <div class="section-title">
-              <div>
-                <h2>Tuas Checkpoint</h2>
-              </div>
-            </div>
-            <a class="detail-link" href="/tuas-checkpoint.html">All cameras →</a>
-          </div>
-          <!-- STATIC:TRAVEL-TUAS-CAMS:START -->
-<div class="camera-views"><article class="camera-view">
-  <h3>Second Link <span>Camera 4703</span></h3>
-  <button class="checkpoint-camera" type="button" data-camera-id="4703" aria-label="Enlarge Second Link camera 4703"
-          onclick="openImageModal(this.querySelector('img').src, 'Tuas Checkpoint - Camera 4703', this)">
-    <img src="https://datamall.lta.gov.sg/trafficsmart/images/4703_0758_20261220075900_feeeff.jpg" alt="Second Link traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" loading="lazy" decoding="async">
-    <span class="camera-error">Photo unavailable</span>
-    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
-  </button>
-  <div class="camera-data">
-    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
-  </div>
-  <details class="camera-guide"><summary>Lane guide</summary><p>Traffic on the upper right heads to Singapore. Cones may mark extra lanes into Singapore.</p></details>
-</article>
-<article class="camera-view">
-  <h3>Johor approach <span>Camera 4713</span></h3>
-  <button class="checkpoint-camera" type="button" data-camera-id="4713" aria-label="Enlarge Johor approach camera 4713"
-          onclick="openImageModal(this.querySelector('img').src, 'Tuas Checkpoint - Camera 4713', this)">
-    <img src="https://datamall.lta.gov.sg/trafficsmart/images/4713_0758_20261220075900_fd1069.jpg" alt="Johor approach traffic" width="1920" height="1069" data-timestamp="2026-12-20T07:59:00+08:00" loading="lazy" decoding="async">
-    <span class="camera-error">Photo unavailable</span>
-    <span class="camera-expand-hint" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
-  </button>
-  <div class="camera-data">
-    <span class="camera-photo-time">Photo 20 Dec 2026, 07:59 AM SGT</span>
-  </div>
-  <details class="camera-guide"><summary>Lane guide</summary><p>The right ramp leads to JB. The left ramp leads to the AYE.</p></details>
-</article></div><p class="camera-footnote">Photos from LTA OneMotoring / data.gov.sg. Times in SGT.</p>
-<!-- STATIC:TRAVEL-TUAS-CAMS:END -->
-        </div>
       </section>
 
       <div class="sga-card-pair">
