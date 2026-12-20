@@ -1044,7 +1044,7 @@ def analyze_camera(sess, cam, save_samples_dir):
         d = classify_direction(cid, (x + u) / 2, y + .8 * (v - y), 768, 432)
         if d not in lanes:
             continue
-        if cid == "2701" and x < 160 and y > 365 and u - x > 70:
+        if cid == "2701" and x < 160 and y > 365 and u - x > 38:
             continue
         if cid == "2702" and d == "towards_sg" and u - x > 75:
             continue
@@ -1060,13 +1060,26 @@ def analyze_camera(sess, cam, save_samples_dir):
         counts[VEHICLE_CLASSES[cls]] += 1
 
     dir_counts = {d: sum(1 for fd, _, _, _ in found if fd == d) for d in lanes}
+    extra_viaduct_bikes = 0
+    if cid == "2702" and "towards_jb" in dir_counts:
+        viaduct_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2702_BIKE_VIADUCT]
+        existing_viaduct = sum(
+            1 for fd, box, _, _ in found
+            if fd == "towards_jb"
+            and point_in_polygon((box[0] + box[2]) / 5.0, (box[1] + box[3]) / 5.0, viaduct_poly)
+        )
+        viaduct_est = min(180, estimate_2702_bike_viaduct_count(img))
+        extra_viaduct_bikes = max(0, viaduct_est - existing_viaduct)
+        if extra_viaduct_bikes > 0:
+            counts["motorcycle"] += extra_viaduct_bikes
+            dir_counts["towards_jb"] += extra_viaduct_bikes
     statuses = {d: traffic_level(dir_counts[d], 35, 75) for d in lanes}
     result = dict(
         camera_id=cid,
         label=LABELS[cid],
         timestamp=stamp,
         count_quality="available",
-        total_vehicles=len(found),
+        total_vehicles=len(found) + extra_viaduct_bikes,
         counts=counts,
     )
     for d in lanes:
