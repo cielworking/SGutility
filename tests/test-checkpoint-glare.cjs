@@ -14,8 +14,24 @@ const ctx = vm.createContext({
   shortClockSgt: () => "7:46 am",
   advisor: { innerHTML: "", querySelector: () => null },
   advisorWeatherLine: () => "2hr outlook: fair · PSI Good",
+  psiBandLabel: () => "Good",
   panel: { dataset: { checkpointAi: "woodlands" }, innerHTML: "" },
-  window: { __travelRainFetched: true },
+  window: {
+    __travelRainFetched: true,
+    __panelExtrasLoaded: true,
+    __travelAdvisorWeather: {
+      woodlands: { mm: 2.4, fc: "thundery showers", psi: 25, reg: "North" },
+    },
+    __checkpointHistorySnapshots: [
+      { timestamp_sgt: "2026-12-20T07:31:14+08:00", woodlands_to_jb: 50, woodlands_to_sg: 12 },
+    ],
+    __crossingEtaData: {
+      routes: {
+        woodlands_to_jb: { minutes: 54, updated_at: new Date().toISOString() },
+        woodlands_to_sg: { minutes: 21, updated_at: new Date().toISOString() },
+      },
+    },
+  },
   checkpointData: {},
 });
 ctx.document = {
@@ -52,6 +68,12 @@ ctx.checkpointTraffic = {
 vm.runInContext("renderCheckpointAi()", ctx);
 assert.match(ctx.panel.innerHTML, /Towards JB<\/strong>.*is-medium">Medium<\/span>.*~60\+/);
 assert.match(ctx.panel.innerHTML, /Towards SG<\/strong>.*is-low">Low<\/span>.*~10\+/);
+assert.match(ctx.panel.innerHTML, /ai-trend is-up[^>]*>↑<\/span>/);
+assert.match(ctx.panel.innerHTML, /ai-trend is-flat[^>]*>→<\/span>/);
+assert.match(ctx.panel.innerHTML, /Raining now · 2\.4 mm/);
+assert.match(ctx.panel.innerHTML, /Car ~54m JB · ~21m SG/);
+assert.match(ctx.panel.innerHTML, /travelmode=driving[^>]*>Car ETA →<\/a>/);
+assert.match(ctx.panel.innerHTML, /travelmode=two-wheeler[^>]*>Bike ETA →<\/a>/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Est\. vehicles:|Est\. bikes:/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
 

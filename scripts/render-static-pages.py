@@ -294,37 +294,211 @@ def summarize_group(loc):
     return dict(jb=jb, sg=sg, jb_level=jb_level, sg_level=sg_level, vehicles=vehicles, bikes=bikes, total=total, level=level)
 
 
-def simple_summary_html(loc, title):
+ROUTE_MAP_URLS = {
+    "woodlands": {
+        "car": "https://www.google.com/maps/dir/?api=1&origin=1.4307,103.7700&destination=1.4622,103.7654&travelmode=driving",
+        "bike": "https://www.google.com/maps/dir/?api=1&origin=1.4307,103.7700&destination=1.4622,103.7654&travelmode=two-wheeler",
+    },
+    "tuas": {
+        "car": "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3563,103.6004&travelmode=driving",
+        "bike": "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3563,103.6004&travelmode=two-wheeler",
+    },
+}
+
+
+def compute_direction_trends(history, location_key, current_jb, current_sg, current_ts=None):
+    """Compare current direction counts against the previous snapshot (5-90 min earlier)."""
+    empty = {"jb": None, "sg": None}
+    if not history or not isinstance(history, dict):
+        return empty
+    snaps = history.get("snapshots") or []
+    if not snaps or current_jb is None or current_sg is None:
+        return empty
+    jb_key = f"{location_key}_to_jb"
+    sg_key = f"{location_key}_to_sg"
+
+    def parse_iso(val):
+        if not val:
+            return None
+        try:
+            dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone(timedelta(hours=8)))
+        except ValueError:
+            return None
+
+    ref_dt = parse_iso(current_ts) or parse_iso(snaps[-1].get("timestamp_sgt"))
+    if not ref_dt:
+        return empty
+    prev = None
+    for snap in reversed(snaps):
+        dt = parse_iso(snap.get("timestamp_sgt"))
+        if not dt:
+            continue
+        age_min = (ref_dt - dt).total_seconds() / 60.0
+        if age_min < 5:
+            continue
+        if age_min > 90:
+            break
+        if isinstance(snap.get(jb_key), (int, float)) and isinstance(snap.get(sg_key), (int, float)):
+            prev = snap
+            break
+    if not prev:
+        return empty
+
+    def trend_obj(now_val, old_val):
+        diff = int(now_val) - int(old_val)
+        if diff >= 10:
+            return {"dir": "up", "symbol": "↑", "label": "Building", "diff": diff}
+        if diff <= -10:
+            return {"dir": "down", "symbol": "↓", "label": "Easing", "diff": diff}
+        return {"dir": "flat", "symbol": "→", "label": "Steady", "diff": diff}
+
+    return {"jb": trend_obj(current_jb, prev[jb_key]), "sg": trend_obj(current_sg, prev[sg_key])}
+
+
+def trend_badge_html(trend):
+    if not trend:
+        return ""
+    sign = f"+{trend['diff']}" if trend["diff"] > 0 else str(trend["diff"])
+    title = html.escape(f"{trend['label']} vs earlier ({sign})", quote=True)
+    return (
+        f'<span class="ai-trend is-{trend["dir"]}" title="{title}" '
+        f'aria-label="{title}">{trend["symbol"]}</span>'
+    )
+
+
+def panel_weather_pill_html(weather, location_key):
+    area_name = "Woodlands" if location_key == "woodlands" else "Tuas"
+    forecasts = ((weather or {}).get("sg_rain") or {}).get("data", {}).get("forecasts") or []
+    fc_raw = next((f.get("forecast") for f in forecasts if f.get("area") == area_name), "") or ""
+    fc_lower = fc_raw.lower()
+    if any(w in fc_lower for w in ("thundery", "heavy rain", "heavy shower")):
+        cls, text = "is-forecast", f"Showers likely (2 hr)"
+    elif any(w in fc_lower for w in ("rain", "shower", "drizzle")):
+        cls, text = "is-forecast", f"{fc_raw} (2 hr)"
+    elif fc_raw:
+        cls, text = "is-dry", f"No rain · {fc_raw}"
+    else:
+        cls, text = "is-dry", "Weather updating"
+    icon = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" '
+        'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>'
+        '<path d="M8 19v1"/><path d="M8 14v1"/><path d="M16 19v1"/><path d="M16 14v1"/>'
+        '<path d="M12 21v1"/><path d="M12 16v1"/></svg>'
+        if cls == "is-forecast"
+        else '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" '
+        'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>'
+    )
+    return (
+        f'<span class="ai-rain-pill {cls}" data-panel-weather="{html.escape(location_key, quote=True)}">'
+        f'{icon}<span>{html.escape(text)}</span></span>'
+    )
+
+
+def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
+    routes = (crossing_eta or {}).get("routes") or {}
+    jb_item = routes.get(f"{location_key}_to_jb")
+    sg_item = routes.get(f"{location_key}_to_sg")
+    if not jb_item and not sg_item:
+        return ""
+    ref = now_utc or datetime.now(timezone.utc)
+
+    def fresh_min(item):
+        if not isinstance(item, dict) or not isinstance(item.get("minutes"), (int, float)):
+            return None
+        ts = item.get("updated_at")
+        if not ts:
+            return None
+        try:
+            dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            age_min = (ref - dt).total_seconds() / 60.0
+            if age_min > 90:
+                return None
+        except ValueError:
+            return None
+        return int(round(item["minutes"]))
+
+    jb_m = fresh_min(jb_item)
+    sg_m = fresh_min(sg_item)
+    if jb_m is None and sg_m is None:
+        return ""
+    parts = []
+    if jb_m is not None:
+        parts.append(f"~{jb_m}m JB")
+    if sg_m is not None:
+        parts.append(f"~{sg_m}m SG")
+    return (
+        f'<span class="ai-live-eta-pill" data-panel-eta="{html.escape(location_key, quote=True)}" '
+        f'title="Google live drive estimate (road + approach)">Car {" · ".join(parts)}</span>'
+    )
+
+
+def panel_actions_html(location_key, weather=None, crossing_eta=None):
+    urls = ROUTE_MAP_URLS.get(location_key) or {}
+    car_url = html.escape(urls.get("car", "https://www.google.com/maps"), quote=True)
+    bike_url = html.escape(urls.get("bike", "https://www.google.com/maps"), quote=True)
+    rain_pill = panel_weather_pill_html(weather, location_key)
+    eta_pill = panel_car_eta_pill_html(crossing_eta, location_key)
+    return (
+        f'<div class="ai-panel-actions">'
+        f'{rain_pill}'
+        f'{eta_pill}'
+        f'<a class="ai-eta-link" href="{car_url}" target="_blank" rel="noopener noreferrer" '
+        f'aria-label="Open live car ETA to JB on Google Maps">Car ETA →</a>'
+        f'<a class="ai-eta-link" href="{bike_url}" target="_blank" rel="noopener noreferrer" '
+        f'aria-label="Open live motorcycle ETA to JB on Google Maps">Bike ETA →</a>'
+        f'</div>'
+    )
+
+
+def simple_summary_html(loc, title, trends=None, actions_html=""):
     s = summarize_group(loc)
     if s["total"] is None:
-        return f'<div class="ai-traffic-head"><strong>{html.escape(title)}</strong><span class="ai-status-pill">Updating</span></div><p class="ai-traffic-disclaimer">Waiting for next camera scan.</p>'
+        return (
+            f'<div class="ai-traffic-head"><div><strong>{html.escape(title)}</strong>'
+            f' <span class="ai-status-pill">Updating</span></div>{actions_html}</div>'
+            f'<p class="ai-traffic-disclaimer">Waiting for next camera scan.</p>'
+        )
     jb_txt = html.escape(rough_count(s["jb"]) if s["jb"] is not None else "—")
     sg_txt = html.escape(rough_count(s["sg"]) if s["sg"] is not None else "—")
     jb_slug = s["jb_level"].lower() if s["jb_level"] != "Unavailable" else "unknown"
     sg_slug = s["sg_level"].lower() if s["sg_level"] != "Unavailable" else "unknown"
     jb_pill = f'<span class="ai-status-pill is-{jb_slug}">{s["jb_level"]}</span>' if s["jb_level"] != "Unavailable" else ""
     sg_pill = f'<span class="ai-status-pill is-{sg_slug}">{s["sg_level"]}</span>' if s["sg_level"] != "Unavailable" else ""
+    jb_trend = trend_badge_html((trends or {}).get("jb"))
+    sg_trend = trend_badge_html((trends or {}).get("sg"))
     stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
     clock = f"{stamp} SGT" if stamp != "recently" else "recently"
     return (
         f'<div class="ai-traffic-head">'
         f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· AI {html.escape(clock)}</span></div>'
+        f'{actions_html}'
         f'</div>'
         f'<div class="ai-traffic-stats ai-dir-stats">'
-        f'<span class="ai-dir-item"><strong>Towards JB</strong> {jb_pill} <span class="ai-dir-count">{jb_txt}</span></span>'
-        f'<span class="ai-dir-item"><strong>Towards SG</strong> {sg_pill} <span class="ai-dir-count">{sg_txt}</span></span>'
+        f'<span class="ai-dir-item"><strong>Towards JB</strong> {jb_pill} <span class="ai-dir-count">{jb_txt}</span>{jb_trend}</span>'
+        f'<span class="ai-dir-item"><strong>Towards SG</strong> {sg_pill} <span class="ai-dir-count">{sg_txt}</span>{sg_trend}</span>'
         f'</div>'
     )
 
 
-def render_checkpoint_ai(traffic, location_key):
+def render_checkpoint_ai(traffic, location_key, weather=None, history=None, crossing_eta=None):
     if not traffic or location_key not in traffic:
         return ""
     loc = traffic.get(location_key) or {}
     title = "Woodlands Checkpoint" if location_key == "woodlands" else "Tuas Checkpoint"
+    s = summarize_group(loc)
+    cam_ts = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None)
+    trends = compute_direction_trends(history, location_key, s["jb"], s["sg"], current_ts=cam_ts)
+    actions = panel_actions_html(location_key, weather=weather, crossing_eta=crossing_eta)
     return (
         f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">'
-        f'{simple_summary_html(loc, title)}'
+        f'{simple_summary_html(loc, title, trends=trends, actions_html=actions)}'
         f'<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>'
         f'</div>'
     )
@@ -1134,14 +1308,14 @@ def render_visit_events(events):
     return f'<p class="section-note">Auto-updated hourly from official Singapore event, concert, and retail feeds · {updated}</p><div class="events-grid">{"".join(sections)}</div>'
 
 
-def render_checkpoint(data, location_key, title, source_url=None, traffic=None):
+def render_checkpoint(data, location_key, title, source_url=None, traffic=None, weather=None, history=None, crossing_eta=None):
     freshness = (
         '<p class="freshness-chip checkpoint-freshness">'
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
         f'<span class="freshness-time">{html.escape(updated_label(data.get("last_updated")))}</span>'
         "</p>"
     )
-    return freshness + render_checkpoint_ai(traffic, location_key) + camera_views(data, location_key, traffic)
+    return freshness + render_checkpoint_ai(traffic, location_key, weather=weather, history=history, crossing_eta=crossing_eta) + camera_views(data, location_key, traffic)
 
 
 def render_petrol(prices):
@@ -1463,6 +1637,13 @@ def main():
     except FileNotFoundError:
         traffic = None
 
+    weather_path = DATA / "weather.json"
+    weather = json.loads(weather_path.read_text(encoding="utf-8")) if weather_path.exists() else {}
+    history_path = DATA / "checkpoint-history.json"
+    history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else {}
+    eta_path = DATA / "crossing-eta.json"
+    crossing_eta = json.loads(eta_path.read_text(encoding="utf-8")) if eta_path.exists() else {}
+
     replace_static_block(
         "woodlands-checkpoint.html",
         "WOODLANDS",
@@ -1472,6 +1653,9 @@ def main():
             "Woodlands Checkpoint",
             "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras/woodlands.html",
             traffic=traffic,
+            weather=weather,
+            history=history,
+            crossing_eta=crossing_eta,
         ),
     )
     replace_static_block(
@@ -1483,17 +1667,28 @@ def main():
             "Tuas Checkpoint",
             "https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-cameras/tuas.html",
             traffic=traffic,
+            weather=weather,
+            history=history,
+            crossing_eta=crossing_eta,
         ),
     )
     for filename, location_key in (("woodlands-checkpoint.html", "woodlands"), ("tuas-checkpoint.html", "tuas")):
         cameras = checkpoints.get(location_key) or []
         set_camera_preload(filename, cameras[0].get("image") if cameras else "")
-    weather_path = DATA / "weather.json"
-    weather = json.loads(weather_path.read_text(encoding="utf-8")) if weather_path.exists() else {}
     if traffic and "<!-- STATIC:TRAVEL-ADVISOR:START -->" in (ROOT / "travel.html").read_text(encoding="utf-8"):
         replace_static_block("travel.html", "TRAVEL-ADVISOR", render_travel_advisor(traffic, weather=weather))
-    replace_static_block("travel.html", "TRAVEL-WOODLANDS-CAMS", render_checkpoint_ai(traffic, "woodlands") + camera_views(checkpoints, "woodlands", traffic, preview=True))
-    replace_static_block("travel.html", "TRAVEL-TUAS-CAMS", render_checkpoint_ai(traffic, "tuas") + camera_views(checkpoints, "tuas", traffic, preview=True))
+    replace_static_block(
+        "travel.html",
+        "TRAVEL-WOODLANDS-CAMS",
+        render_checkpoint_ai(traffic, "woodlands", weather=weather, history=history, crossing_eta=crossing_eta)
+        + camera_views(checkpoints, "woodlands", traffic, preview=True),
+    )
+    replace_static_block(
+        "travel.html",
+        "TRAVEL-TUAS-CAMS",
+        render_checkpoint_ai(traffic, "tuas", weather=weather, history=history, crossing_eta=crossing_eta)
+        + camera_views(checkpoints, "tuas", traffic, preview=True),
+    )
     replace_static_block("singapore-petrol-prices.html", "PETROL", render_petrol(petrol))
     replace_static_block("latest-coe-prices.html", "COE", render_coe(coe))
     replace_static_block("bto-launches.html", "BTO", render_bto(bto))

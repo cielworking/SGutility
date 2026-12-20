@@ -1496,7 +1496,9 @@ function analyzedFrameLabel(loc) {
 }
 
 function updateTravelBriefing(force = false) {
-  if (!document.querySelector("[data-travel-briefing]")) return;
+  const hasBriefing = Boolean(document.querySelector("[data-travel-briefing]"));
+  const hasPanelWeather = Boolean(document.querySelector("[data-panel-weather]"));
+  if (!hasBriefing && !hasPanelWeather) return;
 
   const holidayHtml = currentHolidayBriefingHtml();
   document.querySelectorAll("[data-briefing-holiday]").forEach(el => {
@@ -1605,9 +1607,15 @@ function advisorWeatherLine(locKey, fallbackText) {
 
 function paintAdvisorWeatherPills() {
   ["woodlands", "tuas"].forEach(locKey => {
+    const info = window.__travelAdvisorWeather?.[locKey];
+    if (!info) return;
     const pill = document.querySelector(`[data-advisor-weather="${locKey}"]`);
-    if (!pill || !window.__travelAdvisorWeather?.[locKey]) return;
-    pill.textContent = advisorWeatherLine(locKey, pill.textContent);
+    if (pill) pill.textContent = advisorWeatherLine(locKey, pill.textContent);
+    document.querySelectorAll(`[data-panel-weather="${locKey}"]`).forEach(el => {
+      const state = panelWeatherState(info);
+      el.className = `ai-rain-pill ${state.cls}`;
+      el.innerHTML = `${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span>`;
+    });
   });
 }
 
@@ -1768,21 +1776,149 @@ function summarizeCheckpoint(loc) {
   return { jb, sg, jbLevel, sgLevel, vehicles, bikes, total, level: busiestLevel(jbLevel, sgLevel) };
 }
 
-function simpleSummaryHtml(loc, title) {
+const ROUTE_MAP_URLS = {
+  woodlands: {
+    car: "https://www.google.com/maps/dir/?api=1&origin=1.4307,103.7700&destination=1.4622,103.7654&travelmode=driving",
+    bike: "https://www.google.com/maps/dir/?api=1&origin=1.4307,103.7700&destination=1.4622,103.7654&travelmode=two-wheeler",
+  },
+  tuas: {
+    car: "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3563,103.6004&travelmode=driving",
+    bike: "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3563,103.6004&travelmode=two-wheeler",
+  },
+};
+
+function panelWeatherIconSvg(cls) {
+  if (cls === "is-rain" || cls === "is-forecast") {
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 19v1"/><path d="M8 14v1"/><path d="M16 19v1"/><path d="M16 14v1"/><path d="M12 21v1"/><path d="M12 16v1"/></svg>';
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
+}
+
+function panelWeatherState(info) {
+  if (!info) return { cls: "is-dry", text: "Weather updating" };
+  const mm = Number(info.mm || 0);
+  if (mm > 0) return { cls: "is-rain", text: `Raining now · ${mm.toFixed(1)} mm` };
+  const fcRaw = String(info.fc || "").trim();
+  const fcLower = fcRaw.toLowerCase();
+  if (/thundery|heavy rain|heavy shower/.test(fcLower)) {
+    return { cls: "is-forecast", text: "Showers likely (2 hr)" };
+  }
+  if (/rain|shower|drizzle/.test(fcLower)) {
+    const cap = fcRaw.charAt(0).toUpperCase() + fcRaw.slice(1);
+    return { cls: "is-forecast", text: `${cap} (2 hr)` };
+  }
+  if (fcRaw) {
+    const cap = fcRaw.charAt(0).toUpperCase() + fcRaw.slice(1);
+    return { cls: "is-dry", text: `No rain · ${cap}` };
+  }
+  return { cls: "is-dry", text: "No rain" };
+}
+
+function computeDirectionTrends(locKey, currentJb, currentSg, currentTs) {
+  const snaps = window.__checkpointHistorySnapshots;
+  if (!Array.isArray(snaps) || !snaps.length || !Number.isSafeInteger(currentJb) || !Number.isSafeInteger(currentSg)) {
+    return { jb: null, sg: null };
+  }
+  const jbKey = `${locKey}_to_jb`;
+  const sgKey = `${locKey}_to_sg`;
+  const refMs = Date.parse(currentTs || snaps[snaps.length - 1]?.timestamp_sgt || "");
+  if (!Number.isFinite(refMs)) return { jb: null, sg: null };
+  let prev = null;
+  for (let i = snaps.length - 1; i >= 0; i--) {
+    const s = snaps[i];
+    const ms = Date.parse(s?.timestamp_sgt || "");
+    if (!Number.isFinite(ms)) continue;
+    const ageMin = (refMs - ms) / 60000;
+    if (ageMin < 5) continue;
+    if (ageMin > 90) break;
+    if (typeof s[jbKey] === "number" && typeof s[sgKey] === "number") {
+      prev = s;
+      break;
+    }
+  }
+  if (!prev) return { jb: null, sg: null };
+  const make = (nowVal, oldVal) => {
+    const diff = Math.round(nowVal - oldVal);
+    if (diff >= 10) return { dir: "up", symbol: "↑", label: "Building", diff };
+    if (diff <= -10) return { dir: "down", symbol: "↓", label: "Easing", diff };
+    return { dir: "flat", symbol: "→", label: "Steady", diff };
+  };
+  return { jb: make(currentJb, prev[jbKey]), sg: make(currentSg, prev[sgKey]) };
+}
+
+function trendBadgeHtml(trend) {
+  if (!trend) return "";
+  const sign = trend.diff > 0 ? `+${trend.diff}` : String(trend.diff);
+  const title = escapeHtml(`${trend.label} vs earlier (${sign})`);
+  return `<span class="ai-trend is-${trend.dir}" title="${title}" aria-label="${title}">${trend.symbol}</span>`;
+}
+
+function panelCarEtaPillHtml(locKey) {
+  const routes = window.__crossingEtaData?.routes;
+  if (!routes) return "";
+  const freshMin = item => {
+    if (!item || typeof item.minutes !== "number" || !item.updated_at) return null;
+    const ageMin = (Date.now() - Date.parse(item.updated_at)) / 60000;
+    if (!Number.isFinite(ageMin) || ageMin > 90) return null;
+    return Math.round(item.minutes);
+  };
+  const jbM = freshMin(routes[`${locKey}_to_jb`]);
+  const sgM = freshMin(routes[`${locKey}_to_sg`]);
+  if (jbM === null && sgM === null) return "";
+  const parts = [];
+  if (jbM !== null) parts.push(`~${jbM}m JB`);
+  if (sgM !== null) parts.push(`~${sgM}m SG`);
+  return `<span class="ai-live-eta-pill" data-panel-eta="${escapeHtml(locKey)}" title="Google live drive estimate (road + approach)">Car ${escapeHtml(parts.join(" · "))}</span>`;
+}
+
+function panelActionsHtml(locKey) {
+  const urls = ROUTE_MAP_URLS[locKey] || {};
+  const carUrl = escapeHtml(urls.car || "https://www.google.com/maps");
+  const bikeUrl = escapeHtml(urls.bike || "https://www.google.com/maps");
+  const info = window.__travelAdvisorWeather?.[locKey];
+  const state = panelWeatherState(info);
+  const rainPill = `<span class="ai-rain-pill ${state.cls}" data-panel-weather="${escapeHtml(locKey)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></span>`;
+  return `<div class="ai-panel-actions">${rainPill}${panelCarEtaPillHtml(locKey)}<a class="ai-eta-link" href="${carUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live car ETA to JB on Google Maps">Car ETA →</a><a class="ai-eta-link" href="${bikeUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live motorcycle ETA to JB on Google Maps">Bike ETA →</a></div>`;
+}
+
+function ensureCheckpointPanelExtras() {
+  if (window.__panelExtrasLoaded || typeof fetch !== "function") return;
+  window.__panelExtrasLoaded = true;
+  Promise.allSettled([
+    fetch("/data/checkpoint-history.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
+    fetch("/data/crossing-eta.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
+  ]).then(([histRes, etaRes]) => {
+    let changed = false;
+    if (histRes.status === "fulfilled" && Array.isArray(histRes.value?.snapshots)) {
+      window.__checkpointHistorySnapshots = histRes.value.snapshots;
+      changed = true;
+    }
+    if (etaRes.status === "fulfilled" && etaRes.value?.routes) {
+      window.__crossingEtaData = etaRes.value;
+      changed = true;
+    }
+    if (changed && checkpointTraffic) renderLegacyCheckpointPanels();
+  });
+}
+
+function simpleSummaryHtml(loc, title, trends = null, actionsHtml = "") {
   const s = summarizeCheckpoint(loc);
   if (s.total === null) {
-    return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong><span class="ai-status-pill">Updating</span></div>`;
+    return `<div class="ai-traffic-head"><div><strong>${escapeHtml(title)}</strong> <span class="ai-status-pill">Updating</span></div>${actionsHtml}</div>`;
   }
   const stamp = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
   const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
   const pill = lv => (lv && lv !== "Unavailable" ? `<span class="ai-status-pill is-${lv.toLowerCase()}">${lv}</span>` : "");
+  const jbTrend = trendBadgeHtml(trends?.jb);
+  const sgTrend = trendBadgeHtml(trends?.sg);
   return `<div class="ai-traffic-head">
       <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span></div>
+      ${actionsHtml}
     </div>
     <div class="ai-traffic-stats ai-dir-stats">
-      <span class="ai-dir-item"><strong>Towards JB</strong> ${pill(s.jbLevel)} <span class="ai-dir-count">${fmt(s.jb)}</span></span>
-      <span class="ai-dir-item"><strong>Towards SG</strong> ${pill(s.sgLevel)} <span class="ai-dir-count">${fmt(s.sg)}</span></span>
+      <span class="ai-dir-item"><strong>Towards JB</strong> ${pill(s.jbLevel)} <span class="ai-dir-count">${fmt(s.jb)}</span>${jbTrend}</span>
+      <span class="ai-dir-item"><strong>Towards SG</strong> ${pill(s.sgLevel)} <span class="ai-dir-count">${fmt(s.sg)}</span>${sgTrend}</span>
     </div>`;
 }
 
@@ -1862,9 +1998,13 @@ function renderLegacyCheckpointPanels() {
     if (!loc) return;
     panel.hidden = false;
     const title = key === "woodlands" ? "Woodlands Checkpoint" : "Tuas Checkpoint";
-    panel.innerHTML = simpleSummaryHtml(loc, title) +
+    const s = summarizeCheckpoint(loc);
+    const camTs = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
+    const trends = computeDirectionTrends(key, s.jb, s.sg, camTs);
+    panel.innerHTML = simpleSummaryHtml(loc, title, trends, panelActionsHtml(key)) +
       '<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>';
   });
+  ensureCheckpointPanelExtras();
 }
 
 function renderCheckpointAi() {
