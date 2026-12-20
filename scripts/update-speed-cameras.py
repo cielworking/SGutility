@@ -147,12 +147,37 @@ def parse_cameras(html_text: str, updated_at: str | None = None) -> list[dict]:
     return cameras
 
 
+def fetch_html(url: str = SOURCE, retries: int = 3, timeout: int = 30) -> str:
+    import time
+
+    last_exc: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            response = requests.get(url, timeout=timeout)
+            response.raise_for_status()
+            return response.text
+        except requests.RequestException as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(attempt * 2)
+    assert last_exc is not None
+    raise last_exc
+
+
 def main() -> None:
-    response = requests.get(SOURCE, timeout=30)
-    response.raise_for_status()
+    try:
+        html_text = fetch_html(SOURCE)
+    except requests.RequestException as exc:
+        if OUTPUT.exists():
+            print(f"Warning: {SOURCE} temporarily unavailable ({type(exc).__name__}: {exc}). Keeping existing {OUTPUT.name}.")
+            return
+        raise
     stamp = date.today().isoformat()
-    cameras = parse_cameras(response.text, stamp)
+    cameras = parse_cameras(html_text, stamp)
     if not cameras:
+        if OUTPUT.exists():
+            print(f"Warning: No camera coordinates parsed from {SOURCE}. Keeping existing {OUTPUT.name}.")
+            return
         raise RuntimeError("No camera coordinates were found; refusing to overwrite feed")
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
