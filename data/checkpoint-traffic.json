@@ -2,14 +2,14 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-20T17:16:18.573503+00:00",
+  "last_updated": "2026-12-20T17:31:14.590563+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-21T01:07:00+08:00",
+        "timestamp": "2026-12-21T01:26:14+08:00",
         "count_quality": "available",
         "total_vehicles": 42,
         "counts": {
@@ -26,7 +26,7 @@
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-21T01:06:00+08:00",
+        "timestamp": "2026-12-21T01:26:14+08:00",
         "count_quality": "available",
         "total_vehicles": 77,
         "counts": {
@@ -62,7 +62,7 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-21T01:07:00+08:00",
+        "timestamp": "2026-12-21T01:26:14+08:00",
         "count_quality": "available",
         "total_vehicles": 15,
         "counts": {
