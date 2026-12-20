@@ -67,7 +67,10 @@ ctx.checkpointTraffic = {
     towards_jb: 66,
     towards_sg: 11,
     counts: { car: 57, motorcycle: 7, bus: 10, truck: 3 },
-    cameras: [{ camera_id: "2701", timestamp: TS }, { camera_id: "2702", timestamp: TS }],
+    cameras: [
+      { camera_id: "2701", timestamp: TS, counts: { car: 20, motorcycle: 1, bus: 2, truck: 1 } },
+      { camera_id: "2702", timestamp: TS, counts: { car: 37, motorcycle: 120, bus: 8, truck: 2 } },
+    ],
   },
   tuas: {
     status: "Partial",
@@ -91,7 +94,7 @@ assert.match(ctx.panel.innerHTML, /Light drizzle/);
 assert.match(ctx.panel.innerHTML, /0\.2 mm in last 5 min near Woodlands Ave 9/);
 assert.match(ctx.panel.innerHTML, /Mandai → Sembawang/);
 assert.match(ctx.panel.innerHTML, /~54m JB · ~21m SG/);
-assert.match(ctx.panel.innerHTML, /~19m JB · ~16m SG/);
+assert.match(ctx.panel.innerHTML, /Heavy bike queue/);
 assert.match(ctx.panel.innerHTML, /data-eta-switch="car"/);
 assert.match(ctx.panel.innerHTML, /data-eta-switch="bike"/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Maps →|google\.com\/maps/);

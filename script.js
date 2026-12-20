@@ -2000,14 +2000,20 @@ function panelCarEtaPillHtml(locKey) {
   );
 }
 
-function panelBikeEtaPillHtml(locKey) {
-  return panelEtaPillHtml(
-    window.__crossingEtaData?.bike_routes,
-    locKey,
-    240,
-    "Google live motorcycle estimate (updated every ~2 hr daytime)",
-    "data-panel-bike-eta",
-  );
+function panelBikeStatusPillHtml(loc, locKey) {
+  const cams = Array.isArray(loc?.cameras) ? loc.cameras : [];
+  if (locKey === "woodlands") {
+    const cam = cams.find(c => String(c.camera_id) === "2702" && c.counts && typeof c.counts === "object");
+    if (!cam) return `<span class="ai-live-eta-pill is-updating" data-panel-bike-eta="${escapeHtml(locKey)}">Check photo</span>`;
+    const bikes = Number(cam.counts.motorcycle || 0);
+    const [slug, text] = bikes >= 75 ? ["is-heavy", "Heavy bike queue"] : bikes >= 25 ? ["is-medium", "Building up"] : ["is-low", "Light flow"];
+    return `<span class="ai-status-pill ${slug}" data-panel-bike-eta="${escapeHtml(locKey)}" title="${escapeHtml(`Based on live Cam 2702 motorcycle viaduct (~${bikes} bikes)`)}">${text}</span>`;
+  }
+  const okCams = cams.filter(c => c && c.counts && typeof c.counts === "object");
+  if (!okCams.length) return `<span class="ai-live-eta-pill is-updating" data-panel-bike-eta="${escapeHtml(locKey)}">Check photo</span>`;
+  const bikes = okCams.reduce((n, c) => n + Number(c.counts.motorcycle || 0), 0);
+  const [slug, text] = bikes >= 30 ? ["is-heavy", "Heavy bike queue"] : bikes >= 12 ? ["is-medium", "Building up"] : ["is-low", "Light flow"];
+  return `<span class="ai-status-pill ${slug}" data-panel-bike-eta="${escapeHtml(locKey)}" title="${escapeHtml(`Based on live Tuas camera motorcycle count (~${bikes} bikes)`)}">${text}</span>`;
 }
 
 function panelWeatherNoteHtml(locKey) {
@@ -2017,15 +2023,15 @@ function panelWeatherNoteHtml(locKey) {
   return `<p class="ai-weather-note" data-panel-weather-note="${escapeHtml(locKey)}"><span>${escapeHtml(state.noteText)}</span> <a href="/weather/">Rain map →</a></p>`;
 }
 
-function panelActionsHtml(locKey) {
+function panelActionsHtml(locKey, loc = null) {
   const info = window.__travelAdvisorWeather?.[locKey];
   const state = panelWeatherState(info, locKey);
   const mode = getPreferredEtaMode();
   const carActive = mode === "car";
   const carEta = panelCarEtaPillHtml(locKey) || `<span class="ai-live-eta-pill is-updating" data-panel-eta="${escapeHtml(locKey)}">Updating</span>`;
-  const bikeEta = panelBikeEtaPillHtml(locKey) || `<span class="ai-live-eta-pill is-updating" data-panel-bike-eta="${escapeHtml(locKey)}">Updating</span>`;
+  const bikeStatus = panelBikeStatusPillHtml(loc, locKey);
   const rainPill = `<span class="ai-rain-pill ${state.cls}" data-panel-weather="${escapeHtml(locKey)}" title="${escapeHtml(state.tooltip)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></span>`;
-  return `<div class="ai-panel-actions" data-eta-mode="${mode}" data-eta-panel="${escapeHtml(locKey)}">${rainPill}<div class="ai-mode-group"><span class="ai-mode-toggle" role="group" aria-label="Travel mode"><button type="button" class="ai-mode-btn${carActive ? " is-active" : ""}" data-eta-switch="car" aria-pressed="${carActive ? "true" : "false"}">Car</button><button type="button" class="ai-mode-btn${!carActive ? " is-active" : ""}" data-eta-switch="bike" aria-pressed="${!carActive ? "true" : "false"}">Bike</button></span><span class="ai-mode-view ai-mode-car"${carActive ? "" : " hidden"}>${carEta}</span><span class="ai-mode-view ai-mode-bike"${!carActive ? "" : " hidden"}>${bikeEta}</span></div></div>`;
+  return `<div class="ai-panel-actions" data-eta-mode="${mode}" data-eta-panel="${escapeHtml(locKey)}">${rainPill}<div class="ai-mode-group"><span class="ai-mode-toggle" role="group" aria-label="Travel mode"><button type="button" class="ai-mode-btn${carActive ? " is-active" : ""}" data-eta-switch="car" aria-pressed="${carActive ? "true" : "false"}">Car</button><button type="button" class="ai-mode-btn${!carActive ? " is-active" : ""}" data-eta-switch="bike" aria-pressed="${!carActive ? "true" : "false"}">Bike</button></span><span class="ai-mode-view ai-mode-car"${carActive ? "" : " hidden"}>${carEta}</span><span class="ai-mode-view ai-mode-bike"${!carActive ? "" : " hidden"}>${bikeStatus}</span></div></div>`;
 }
 
 function ensureCheckpointPanelExtras() {
@@ -2148,7 +2154,7 @@ function renderLegacyCheckpointPanels() {
     const s = summarizeCheckpoint(loc);
     const camTs = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
     const trends = computeDirectionTrends(key, s.jb, s.sg, camTs);
-    panel.innerHTML = simpleSummaryHtml(loc, title, trends, panelActionsHtml(key)) +
+    panel.innerHTML = simpleSummaryHtml(loc, title, trends, panelActionsHtml(key, loc)) +
       panelWeatherNoteHtml(key) +
       '<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>';
   });

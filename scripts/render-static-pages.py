@@ -528,25 +528,45 @@ def panel_car_eta_pill_html(crossing_eta, location_key, now_utc=None):
     )
 
 
-def panel_bike_eta_pill_html(crossing_eta, location_key, now_utc=None):
-    return _panel_eta_pill_html(
-        (crossing_eta or {}).get("bike_routes"),
-        location_key,
-        max_age_min=240,
-        title_text="Google live motorcycle estimate (updated every ~2 hr daytime)",
-        data_attr="data-panel-bike-eta",
-        now_utc=now_utc,
+def panel_bike_status_pill_html(loc, location_key):
+    cams = (loc or {}).get("cameras") or []
+    target_id = "2702" if location_key == "woodlands" else "4713"
+    cam = next((c for c in cams if str(c.get("camera_id")) == target_id and isinstance(c.get("counts"), dict)), None)
+    if location_key == "woodlands" and cam:
+        bikes = int(cam["counts"].get("motorcycle") or 0)
+        if bikes >= 75:
+            slug, text = "is-heavy", "Heavy bike queue"
+        elif bikes >= 25:
+            slug, text = "is-medium", "Building up"
+        else:
+            slug, text = "is-low", "Light flow"
+        title = f"Based on live Cam 2702 motorcycle viaduct (~{bikes} bikes)"
+    elif location_key == "tuas" and cams:
+        bikes = sum(int((c.get("counts") or {}).get("motorcycle") or 0) for c in cams if isinstance(c.get("counts"), dict))
+        if bikes >= 30:
+            slug, text = "is-heavy", "Heavy bike queue"
+        elif bikes >= 12:
+            slug, text = "is-medium", "Building up"
+        else:
+            slug, text = "is-low", "Light flow"
+        title = f"Based on live Tuas camera motorcycle count (~{bikes} bikes)"
+    else:
+        return (
+            f'<span class="ai-live-eta-pill is-updating" data-panel-bike-eta="{html.escape(location_key, quote=True)}">'
+            f'Check photo</span>'
+        )
+    return (
+        f'<span class="ai-status-pill {slug}" data-panel-bike-eta="{html.escape(location_key, quote=True)}" '
+        f'title="{html.escape(title, quote=True)}">{html.escape(text)}</span>'
     )
 
 
-def panel_actions_html(location_key, weather=None, crossing_eta=None):
+def panel_actions_html(location_key, weather=None, crossing_eta=None, loc=None):
     rain_pill = panel_weather_pill_html(weather, location_key)
     car_eta_pill = panel_car_eta_pill_html(crossing_eta, location_key) or (
         f'<span class="ai-live-eta-pill is-updating" data-panel-eta="{html.escape(location_key, quote=True)}">Updating</span>'
     )
-    bike_eta_pill = panel_bike_eta_pill_html(crossing_eta, location_key) or (
-        f'<span class="ai-live-eta-pill is-updating" data-panel-bike-eta="{html.escape(location_key, quote=True)}">Updating</span>'
-    )
+    bike_status_pill = panel_bike_status_pill_html(loc, location_key)
     loc_esc = html.escape(location_key, quote=True)
     return (
         f'<div class="ai-panel-actions" data-eta-mode="car" data-eta-panel="{loc_esc}">'
@@ -557,7 +577,7 @@ def panel_actions_html(location_key, weather=None, crossing_eta=None):
         f'<button type="button" class="ai-mode-btn" data-eta-switch="bike" aria-pressed="false">Bike</button>'
         f'</span>'
         f'<span class="ai-mode-view ai-mode-car">{car_eta_pill}</span>'
-        f'<span class="ai-mode-view ai-mode-bike" hidden>{bike_eta_pill}</span>'
+        f'<span class="ai-mode-view ai-mode-bike" hidden>{bike_status_pill}</span>'
         f'</div>'
         f'</div>'
     )
@@ -601,7 +621,7 @@ def render_checkpoint_ai(traffic, location_key, weather=None, history=None, cros
     s = summarize_group(loc)
     cam_ts = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None)
     trends = compute_direction_trends(history, location_key, s["jb"], s["sg"], current_ts=cam_ts)
-    actions = panel_actions_html(location_key, weather=weather, crossing_eta=crossing_eta)
+    actions = panel_actions_html(location_key, weather=weather, crossing_eta=crossing_eta, loc=loc)
     weather_note = panel_weather_note_html(weather, location_key)
     return (
         f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">'
