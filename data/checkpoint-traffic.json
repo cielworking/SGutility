@@ -2,58 +2,58 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-20T04:46:16.375082+00:00",
+  "last_updated": "2026-12-20T05:01:20.281748+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-20T12:46:05+08:00",
+        "timestamp": "2026-12-20T12:59:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 120,
+        "total_vehicles": 127,
         "counts": {
-          "car": 108,
+          "car": 113,
           "motorcycle": 4,
-          "bus": 2,
-          "truck": 6
+          "bus": 1,
+          "truck": 9
         },
-        "towards_jb": 7,
+        "towards_jb": 12,
         "towards_jb_status": "Low",
-        "towards_sg": 113,
+        "towards_sg": 115,
         "towards_sg_status": "Heavy"
       },
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-20T12:46:05+08:00",
+        "timestamp": "2026-12-20T12:59:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 60,
+        "total_vehicles": 47,
         "counts": {
-          "car": 53,
-          "motorcycle": 3,
-          "bus": 4,
-          "truck": 0
+          "car": 36,
+          "motorcycle": 8,
+          "bus": 2,
+          "truck": 1
         },
-        "towards_jb": 52,
+        "towards_jb": 37,
         "towards_jb_status": "Medium",
-        "towards_sg": 8,
+        "towards_sg": 10,
         "towards_sg_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 180,
-    "weighted_load": 188.5,
+    "total_vehicles": 174,
+    "weighted_load": 181.0,
     "counts": {
-      "car": 161,
-      "motorcycle": 7,
-      "bus": 6,
-      "truck": 6
+      "car": 149,
+      "motorcycle": 12,
+      "bus": 3,
+      "truck": 10
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 59,
+    "towards_jb": 49,
     "towards_jb_status": "Medium",
-    "towards_sg": 121,
+    "towards_sg": 125,
     "towards_sg_status": "Heavy",
     "status": "Heavy"
   },
@@ -62,16 +62,16 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-20T12:46:05+08:00",
+        "timestamp": "2026-12-20T12:59:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 75,
+        "total_vehicles": 73,
         "counts": {
-          "car": 71,
-          "motorcycle": 0,
+          "car": 68,
+          "motorcycle": 1,
           "bus": 0,
           "truck": 4
         },
-        "towards_sg": 49,
+        "towards_sg": 47,
         "towards_sg_status": "Medium",
         "towards_jb": 26,
         "towards_jb_status": "Low"
@@ -79,32 +79,32 @@
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-20T12:46:05+08:00",
+        "timestamp": "2026-12-20T12:59:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 64,
+        "total_vehicles": 65,
         "counts": {
-          "car": 62,
-          "motorcycle": 0,
-          "bus": 2,
-          "truck": 0
+          "car": 61,
+          "motorcycle": 2,
+          "bus": 1,
+          "truck": 1
         },
-        "towards_jb": 64,
+        "towards_jb": 65,
         "towards_jb_status": "Medium"
       }
     ],
     "schema": 2,
-    "total_vehicles": 139,
-    "weighted_load": 145.0,
+    "total_vehicles": 138,
+    "weighted_load": 142.5,
     "counts": {
-      "car": 133,
-      "motorcycle": 0,
-      "bus": 2,
-      "truck": 4
+      "car": 129,
+      "motorcycle": 3,
+      "bus": 1,
+      "truck": 5
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 90,
+    "towards_jb": 91,
     "towards_jb_status": "Heavy",
-    "towards_sg": 49,
+    "towards_sg": 47,
     "towards_sg_status": "Medium",
     "status": "Heavy"
   }
