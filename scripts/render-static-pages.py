@@ -300,8 +300,8 @@ ROUTE_MAP_URLS = {
         "bike": "https://www.google.com/maps/dir/?api=1&origin=1.4307,103.7700&destination=1.4622,103.7654&travelmode=two-wheeler",
     },
     "tuas": {
-        "car": "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3563,103.6004&travelmode=driving",
-        "bike": "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3563,103.6004&travelmode=two-wheeler",
+        "car": "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3770,103.5991&travelmode=driving",
+        "bike": "https://www.google.com/maps/dir/?api=1&origin=1.3408,103.6435&destination=1.3770,103.5991&travelmode=two-wheeler",
     },
 }
 
