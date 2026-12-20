@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "month": "2026-12",
   "monthly_calls": 24,
   "monthly_cap": 4800,
@@ -29,5 +29,34 @@
       "distance_km": 21.3,
       "updated_at": "2026-12-20T10:31:32.494107Z"
     }
-  }
+  },
+  "bike_monthly_cap": 900,
+  "bike_monthly_calls": 4,
+  "bike_routes": {
+    "woodlands_to_jb": {
+      "minutes": 19,
+      "static_minutes": 20,
+      "distance_km": 11.1,
+      "updated_at": "2026-12-20T11:00:01.762803Z"
+    },
+    "woodlands_to_sg": {
+      "minutes": 27,
+      "static_minutes": 20,
+      "distance_km": 11.1,
+      "updated_at": "2026-12-20T11:00:01.762803Z"
+    },
+    "tuas_to_jb": {
+      "minutes": 11,
+      "static_minutes": 14,
+      "distance_km": 8.0,
+      "updated_at": "2026-12-20T11:00:01.762803Z"
+    },
+    "tuas_to_sg": {
+      "minutes": 28,
+      "static_minutes": 21,
+      "distance_km": 10.5,
+      "updated_at": "2026-12-20T11:00:01.762803Z"
+    }
+  },
+  "bike_last_updated": "2026-12-20T11:00:01.762803Z"
 }
