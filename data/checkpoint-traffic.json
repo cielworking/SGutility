@@ -2,7 +2,7 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-20T20:31:28.720274+00:00",
+  "last_updated": "2026-12-20T20:46:26.118427+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
@@ -26,40 +26,43 @@
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-21T04:11:00+08:00",
-        "count_quality": "framing",
-        "total_vehicles": null,
-        "counts": null,
-        "towards_jb_status": "Unavailable",
-        "towards_jb_bike_status": "Uncertain",
-        "towards_jb": null,
-        "towards_sg_status": "Unavailable",
-        "towards_sg_bike_status": "Uncertain",
-        "towards_sg": null
+        "timestamp": "2026-12-21T04:33:00+08:00",
+        "count_quality": "available",
+        "total_vehicles": 77,
+        "counts": {
+          "car": 76,
+          "motorcycle": 0,
+          "bus": 0,
+          "truck": 1
+        },
+        "towards_jb": 65,
+        "towards_jb_status": "Medium",
+        "towards_sg": 12,
+        "towards_sg_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 27,
-    "weighted_load": 27.0,
+    "total_vehicles": 104,
+    "weighted_load": 105.0,
     "counts": {
-      "car": 27,
+      "car": 103,
       "motorcycle": 0,
       "bus": 0,
-      "truck": 0
+      "truck": 1
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 12,
-    "towards_jb_status": "Low",
-    "towards_sg": 15,
+    "towards_jb": 77,
+    "towards_jb_status": "Heavy",
+    "towards_sg": 27,
     "towards_sg_status": "Low",
-    "status": "Low"
+    "status": "Heavy"
   },
   "tuas": {
     "cameras": [
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-21T04:11:00+08:00",
+        "timestamp": "2026-12-21T04:41:00+08:00",
         "count_quality": "framing",
         "total_vehicles": null,
         "counts": null,
@@ -73,7 +76,7 @@
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-21T04:21:40+08:00",
+        "timestamp": "2026-12-21T04:33:01+08:00",
         "count_quality": "available",
         "total_vehicles": 0,
         "counts": {
