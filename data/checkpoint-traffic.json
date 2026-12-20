@@ -2,7 +2,7 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-20T23:09:05.589577+00:00",
+  "last_updated": "2026-12-20T23:16:25.643107+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
@@ -23,8 +23,8 @@
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-21T06:35:00+08:00",
-        "count_quality": "stale",
+        "timestamp": "2026-12-21T07:05:00+08:00",
+        "count_quality": "framing",
         "total_vehicles": null,
         "counts": null,
         "towards_jb_status": "Unavailable",
@@ -51,7 +51,7 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-21T06:42:01+08:00",
+        "timestamp": "2026-12-21T07:12:03+08:00",
         "count_quality": "framing",
         "total_vehicles": null,
         "counts": null,
@@ -65,8 +65,8 @@
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-21T06:35:00+08:00",
-        "count_quality": "stale",
+        "timestamp": "2026-12-21T07:05:00+08:00",
+        "count_quality": "framing",
         "total_vehicles": null,
         "counts": null,
         "towards_jb_status": "Unavailable",
