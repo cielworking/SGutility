@@ -9308,6 +9308,12 @@ main .conv-input-row select { flex-shrink: 0; }
   font-variant-numeric: tabular-nums;
 }
 
+.ai-live-eta-pill.is-updating {
+  background: var(--surface, rgba(255, 255, 255, 0.7));
+  border-color: var(--border, #d8e1ee);
+  color: var(--muted);
+}
+
 .ai-eta-link {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }

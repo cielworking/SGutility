@@ -2018,18 +2018,14 @@ function panelWeatherNoteHtml(locKey) {
 }
 
 function panelActionsHtml(locKey) {
-  const urls = ROUTE_MAP_URLS[locKey] || {};
-  const carUrl = escapeHtml(urls.car || "https://www.google.com/maps");
-  const bikeUrl = escapeHtml(urls.bike || "https://www.google.com/maps");
   const info = window.__travelAdvisorWeather?.[locKey];
   const state = panelWeatherState(info, locKey);
   const mode = getPreferredEtaMode();
   const carActive = mode === "car";
-  const carEta = panelCarEtaPillHtml(locKey);
-  const bikeEta = panelBikeEtaPillHtml(locKey);
-  const bikeLinkLabel = bikeEta ? "Maps →" : "Live bike ETA →";
+  const carEta = panelCarEtaPillHtml(locKey) || `<span class="ai-live-eta-pill is-updating" data-panel-eta="${escapeHtml(locKey)}">Updating</span>`;
+  const bikeEta = panelBikeEtaPillHtml(locKey) || `<span class="ai-live-eta-pill is-updating" data-panel-bike-eta="${escapeHtml(locKey)}">Updating</span>`;
   const rainPill = `<span class="ai-rain-pill ${state.cls}" data-panel-weather="${escapeHtml(locKey)}" title="${escapeHtml(state.tooltip)}">${panelWeatherIconSvg(state.cls)}<span>${escapeHtml(state.text)}</span></span>`;
-  return `<div class="ai-panel-actions" data-eta-mode="${mode}" data-eta-panel="${escapeHtml(locKey)}">${rainPill}<div class="ai-mode-group"><span class="ai-mode-toggle" role="group" aria-label="Travel mode"><button type="button" class="ai-mode-btn${carActive ? " is-active" : ""}" data-eta-switch="car" aria-pressed="${carActive ? "true" : "false"}">Car</button><button type="button" class="ai-mode-btn${!carActive ? " is-active" : ""}" data-eta-switch="bike" aria-pressed="${!carActive ? "true" : "false"}">Bike</button></span><span class="ai-mode-view ai-mode-car"${carActive ? "" : " hidden"}>${carEta}<a class="ai-eta-link" href="${carUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live car ETA to JB on Google Maps">Maps →</a></span><span class="ai-mode-view ai-mode-bike"${!carActive ? "" : " hidden"}>${bikeEta}<a class="ai-eta-link" href="${bikeUrl}" target="_blank" rel="noopener noreferrer" aria-label="Open live motorcycle ETA to JB on Google Maps">${bikeLinkLabel}</a></span></div></div>`;
+  return `<div class="ai-panel-actions" data-eta-mode="${mode}" data-eta-panel="${escapeHtml(locKey)}">${rainPill}<div class="ai-mode-group"><span class="ai-mode-toggle" role="group" aria-label="Travel mode"><button type="button" class="ai-mode-btn${carActive ? " is-active" : ""}" data-eta-switch="car" aria-pressed="${carActive ? "true" : "false"}">Car</button><button type="button" class="ai-mode-btn${!carActive ? " is-active" : ""}" data-eta-switch="bike" aria-pressed="${!carActive ? "true" : "false"}">Bike</button></span><span class="ai-mode-view ai-mode-car"${carActive ? "" : " hidden"}>${carEta}</span><span class="ai-mode-view ai-mode-bike"${!carActive ? "" : " hidden"}>${bikeEta}</span></div></div>`;
 }
 
 function ensureCheckpointPanelExtras() {

@@ -79,8 +79,8 @@ class CrossingEnhancementsTests(unittest.TestCase):
         html_out = mod.render_checkpoint_ai(traffic, "woodlands")
         self.assertIn("data-eta-switch=\"car\"", html_out)
         self.assertIn("data-eta-switch=\"bike\"", html_out)
-        self.assertIn("travelmode=driving", html_out)
-        self.assertIn("travelmode=two-wheeler", html_out)
+        self.assertNotIn("Maps →", html_out)
+        self.assertNotIn("google.com/maps", html_out)
 
     def test_fetch_crossing_eta_cap_and_polling(self):
         mod = load("fetch-crossing-eta.py")

@@ -94,8 +94,7 @@ assert.match(ctx.panel.innerHTML, /~54m JB · ~21m SG/);
 assert.match(ctx.panel.innerHTML, /~19m JB · ~16m SG/);
 assert.match(ctx.panel.innerHTML, /data-eta-switch="car"/);
 assert.match(ctx.panel.innerHTML, /data-eta-switch="bike"/);
-assert.match(ctx.panel.innerHTML, /travelmode=driving[^>]*>Maps →<\/a>/);
-assert.match(ctx.panel.innerHTML, /travelmode=two-wheeler[^>]*>Maps →<\/a>/);
+assert.doesNotMatch(ctx.panel.innerHTML, /Maps →|google\.com\/maps/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Est\. vehicles:|Est\. bikes:/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
 
