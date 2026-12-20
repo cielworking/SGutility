@@ -2,23 +2,23 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-20T04:31:20.824997+00:00",
+  "last_updated": "2026-12-20T04:46:16.375082+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-20T12:29:00+08:00",
+        "timestamp": "2026-12-20T12:46:05+08:00",
         "count_quality": "available",
-        "total_vehicles": 118,
+        "total_vehicles": 120,
         "counts": {
-          "car": 91,
+          "car": 108,
           "motorcycle": 4,
-          "bus": 11,
-          "truck": 12
+          "bus": 2,
+          "truck": 6
         },
-        "towards_jb": 5,
+        "towards_jb": 7,
         "towards_jb_status": "Low",
         "towards_sg": 113,
         "towards_sg_status": "Heavy"
@@ -26,34 +26,34 @@
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-20T12:29:00+08:00",
+        "timestamp": "2026-12-20T12:46:05+08:00",
         "count_quality": "available",
-        "total_vehicles": 84,
+        "total_vehicles": 60,
         "counts": {
-          "car": 61,
-          "motorcycle": 14,
+          "car": 53,
+          "motorcycle": 3,
           "bus": 4,
-          "truck": 5
+          "truck": 0
         },
-        "towards_jb": 63,
+        "towards_jb": 52,
         "towards_jb_status": "Medium",
-        "towards_sg": 21,
+        "towards_sg": 8,
         "towards_sg_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 202,
-    "weighted_load": 225.0,
+    "total_vehicles": 180,
+    "weighted_load": 188.5,
     "counts": {
-      "car": 152,
-      "motorcycle": 18,
-      "bus": 15,
-      "truck": 17
+      "car": 161,
+      "motorcycle": 7,
+      "bus": 6,
+      "truck": 6
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 68,
+    "towards_jb": 59,
     "towards_jb_status": "Medium",
-    "towards_sg": 134,
+    "towards_sg": 121,
     "towards_sg_status": "Heavy",
     "status": "Heavy"
   },
@@ -62,49 +62,49 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-20T12:29:00+08:00",
+        "timestamp": "2026-12-20T12:46:05+08:00",
         "count_quality": "available",
-        "total_vehicles": 80,
+        "total_vehicles": 75,
         "counts": {
-          "car": 73,
-          "motorcycle": 4,
+          "car": 71,
+          "motorcycle": 0,
           "bus": 0,
-          "truck": 3
+          "truck": 4
         },
-        "towards_sg": 52,
+        "towards_sg": 49,
         "towards_sg_status": "Medium",
-        "towards_jb": 28,
+        "towards_jb": 26,
         "towards_jb_status": "Low"
       },
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-20T12:29:00+08:00",
+        "timestamp": "2026-12-20T12:46:05+08:00",
         "count_quality": "available",
-        "total_vehicles": 69,
+        "total_vehicles": 64,
         "counts": {
-          "car": 63,
-          "motorcycle": 5,
-          "bus": 1,
+          "car": 62,
+          "motorcycle": 0,
+          "bus": 2,
           "truck": 0
         },
-        "towards_jb": 69,
+        "towards_jb": 64,
         "towards_jb_status": "Medium"
       }
     ],
     "schema": 2,
-    "total_vehicles": 149,
-    "weighted_load": 148.5,
+    "total_vehicles": 139,
+    "weighted_load": 145.0,
     "counts": {
-      "car": 136,
-      "motorcycle": 9,
-      "bus": 1,
-      "truck": 3
+      "car": 133,
+      "motorcycle": 0,
+      "bus": 2,
+      "truck": 4
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 97,
+    "towards_jb": 90,
     "towards_jb_status": "Heavy",
-    "towards_sg": 52,
+    "towards_sg": 49,
     "towards_sg_status": "Medium",
     "status": "Heavy"
   }
