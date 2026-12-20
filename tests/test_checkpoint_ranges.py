@@ -10,7 +10,7 @@ class RangeTests(unittest.TestCase):
                    counts=dict(car=26, motorcycle=6, bus=0, truck=0))
         group = {"cameras": [cam]}
         summary = renderer.render_checkpoint_ai({"tuas": group}, "tuas")
-        self.assertIn("Medium", summary)
+        self.assertIn("Low", summary)
         self.assertIn("~30+", summary)
         self.assertIn("Towards JB:", summary)
         self.assertNotIn("Est. vehicles:", summary)

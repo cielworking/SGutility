@@ -248,7 +248,7 @@ def saved_lanes(group):
     return '<strong>Last recorded traffic</strong><span class="lane-cameras">' + "".join(lines) + "</span>"
 
 
-def traffic_level(count, low_max=20, med_max=45):
+def traffic_level(count, low_max=25, med_max=60):
     if type(count) is not int or count < 0:
         return "Unavailable"
     if count <= low_max:
@@ -282,7 +282,7 @@ def summarize_group(loc):
         total = jb + sg
     else:
         vehicles = bikes = total = None
-    level = traffic_level(total, 30, 65) if total is not None else "Unavailable"
+    level = traffic_level(total, 40, 90) if total is not None else "Unavailable"
     return dict(jb=jb, sg=sg, vehicles=vehicles, bikes=bikes, total=total, level=level)
 
 

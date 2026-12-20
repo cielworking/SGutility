@@ -22,5 +22,5 @@ assert.equal(result.woodlands.towards_sg, 7);
 assert.equal(result.woodlands.towards_jb, 11);
 assert.equal(result.woodlands.status, "Low");
 assert.equal(result.tuas.towards_jb, 22);
-assert.equal(result.tuas.towards_jb_status, "Medium");
+assert.equal(result.tuas.towards_jb_status, "Low");
 assert.equal(result.tuas.cameras[0].timestamp, payload.tuas.cameras[0].timestamp);

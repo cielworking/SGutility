@@ -22,8 +22,9 @@ CHECKPOINTS_FILE = BASE_DIR / "data" / "checkpoints.json"
 TRAFFIC_FILE = BASE_DIR / "data" / "checkpoint-traffic.json"
 HISTORY_FILE = BASE_DIR / "data" / "checkpoint-history.json"
 CUSTOM_MODEL_PATH = BASE_DIR / ".cache" / "models" / "sgalerts_custom.onnx"
-MODEL_PATH = BASE_DIR / ".cache" / "models" / "yolox_m.onnx"
-MODEL_URL = "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_m.onnx"
+MODEL_PATH = BASE_DIR / ".cache" / "models" / "dfine_m.onnx"
+MODEL_URL = "https://huggingface.co/onnx-community/dfine_m_coco-ONNX/resolve/main/onnx/model.onnx"
+LEGACY_MODEL_PATH = BASE_DIR / ".cache" / "models" / "yolox_m.onnx"
 
 SGT = timezone(timedelta(hours=8), name="SGT")
 VEHICLE_CLASSES = {2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
@@ -233,8 +234,14 @@ def ensure_model() -> Path:
         return CUSTOM_MODEL_PATH
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not MODEL_PATH.exists() or MODEL_PATH.stat().st_size < 50_000_000:
-        print(f"Downloading YOLOX-M ONNX model to {MODEL_PATH}...")
-        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+        print(f"Downloading D-FINE-M ONNX (Apache-2.0) to {MODEL_PATH}...")
+        req = urllib.request.Request(MODEL_URL, headers={"User-Agent": "sgalerts-ci/1.0"})
+        with urllib.request.urlopen(req, timeout=180) as resp, MODEL_PATH.open("wb") as fp:
+            while True:
+                chunk = resp.read(1024 * 1024)
+                if not chunk:
+                    break
+                fp.write(chunk)
     return MODEL_PATH
 
 
@@ -264,7 +271,10 @@ YOLO11_4CLASS_TO_COCO = {0: 2, 1: 3, 2: 5, 3: 7}
 
 
 def detect_onnx_format(sess) -> str:
-    """Detect ONNX output layout: 'yolo26_e2e' (1, N, 6), 'yolo11' (1, 4+C, N), or 'yolox' (1, N, 5+C)."""
+    """Detect ONNX output layout: 'dfine' (logits+pred_boxes), 'yolo26_e2e' (1, N, 6), 'yolo11' (1, 4+C, N), or 'yolox'."""
+    out_names = {o.name for o in sess.get_outputs()}
+    if "logits" in out_names and "pred_boxes" in out_names:
+        return "dfine"
     shape = sess.get_outputs()[0].shape
     if len(shape) == 3:
         d1, d2 = shape[1], shape[2]
@@ -392,9 +402,40 @@ def nms(boxes, scores, iou_thresh: float = 0.40) -> list[int]:
 
 def _run_region_inference(sess, inp_name, out_name, fmt: str, img, region, W: int, H: int, conf_thresh: float, bike_conf_thresh: float):
     import numpy as np
+    from PIL import Image
 
     rx1, ry1, rx2, ry2 = region
     crop = img.crop((rx1, ry1, rx2, ry2))
+    if fmt == "dfine":
+        cw, ch = crop.size
+        arr = np.asarray(crop.resize((640, 640), Image.BILINEAR), dtype=np.float32) / 255.0
+        blob = arr.transpose(2, 0, 1)[None, ...]
+        out_names = [o.name for o in sess.get_outputs()]
+        outs = dict(zip(out_names, sess.run(out_names, {inp_name: blob})))
+        logits = outs["logits"][0]
+        probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -30.0, 30.0)))
+        boxes_n = outs["pred_boxes"][0]
+        cls_ids = probs.argmax(axis=1)
+        conf = probs.max(axis=1)
+        dfine_thresh = max(conf_thresh, 0.35)
+        dfine_bike_thresh = max(bike_conf_thresh, 0.25)
+        is_veh = np.isin(cls_ids, list(VEHICLE_CLASSES.keys()))
+        is_bike = (cls_ids == 3) & (conf >= dfine_bike_thresh)
+        is_other = (cls_ids != 3) & is_veh & (conf >= dfine_thresh)
+        mask = is_bike | is_other
+        if not np.any(mask):
+            return None
+        b = boxes_n[mask]
+        cx, cy, bw, bh = b[:, 0] * cw, b[:, 1] * ch, b[:, 2] * cw, b[:, 3] * ch
+        boxes = np.stack([cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2], axis=1)
+        boxes[:, [0, 2]] += rx1
+        boxes[:, [1, 3]] += ry1
+        areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+        valid = areas < (0.08 * W * H)
+        if not np.any(valid):
+            return None
+        return boxes[valid], conf[mask][valid], cls_ids[mask][valid]
+
     blob, scale = preprocess_crop(crop, normalize_rgb=(fmt != "yolox"))
     raw = sess.run([out_name], {inp_name: blob})
 
@@ -954,7 +995,7 @@ def bridge_night(img, detections, riders):
 
 
 
-def traffic_level(count: int, low_max: int = 20, medium_max: int = 45) -> str:
+def traffic_level(count: int, low_max: int = 25, medium_max: int = 60) -> str:
     if count <= low_max:
         return "Low"
     if count <= medium_max:
@@ -1013,7 +1054,7 @@ def analyze_camera(sess, cam, save_samples_dir):
         counts[VEHICLE_CLASSES[cls]] += 1
 
     dir_counts = {d: sum(1 for fd, _, _, _ in found if fd == d) for d in lanes}
-    statuses = {d: traffic_level(dir_counts[d], 20, 45) for d in lanes}
+    statuses = {d: traffic_level(dir_counts[d], 25, 60) for d in lanes}
     result = dict(
         camera_id=cid,
         label=LABELS[cid],
@@ -1051,10 +1092,10 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
         counts=counts,
         towards_jb_count_reason=None,
         towards_jb=towards_jb,
-        towards_jb_status=traffic_level(towards_jb, 20, 45),
+        towards_jb_status=traffic_level(towards_jb, 25, 60),
         towards_sg=towards_sg,
-        towards_sg_status=traffic_level(towards_sg, 20, 45),
-        status=traffic_level(total, 30, 65),
+        towards_sg_status=traffic_level(towards_sg, 25, 60),
+        status=traffic_level(total, 40, 90),
     )
 
 
@@ -1120,7 +1161,7 @@ def update_history(traffic: dict) -> dict:
     snapshots = snapshots[-MAX_HISTORY_ENTRIES:]
 
     history = {
-        "model": "YOLOX-M ONNX (road-zone SAHI tiled detection)",
+        "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
         "last_updated": traffic["last_updated"],
         "snapshot_count": len(snapshots),
         "snapshots": snapshots,
@@ -1175,7 +1216,7 @@ def main() -> None:
     model_label = (
         f"Custom Distilled ONNX ({model_path.name})"
         if model_path.name != MODEL_PATH.name
-        else "YOLOX-M ONNX (road-zone SAHI tiled detection)"
+        else "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)"
     )
     traffic = {
         "schema": 2,

@@ -50,7 +50,7 @@ ctx.checkpointTraffic = {
 };
 
 vm.runInContext("renderCheckpointAi()", ctx);
-assert.match(ctx.panel.innerHTML, /Heavy/);
+assert.match(ctx.panel.innerHTML, /Medium/);
 assert.match(ctx.panel.innerHTML, /Towards JB:<\/strong> ~60\+/);
 assert.match(ctx.panel.innerHTML, /Towards SG:<\/strong> ~10\+/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Est\. vehicles:|Est\. bikes:/);

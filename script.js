@@ -1717,7 +1717,7 @@ function laneReadings(group, { compact = false, title = "Traffic estimates" } = 
   return `${header}<span class="lane-cameras">${blocks}</span>`;
 }
 
-function trafficLevel(count, lowMax = 20, medMax = 45) {
+function trafficLevel(count, lowMax = 25, medMax = 60) {
   if (!Number.isSafeInteger(count) || count < 0) return "Unavailable";
   if (count <= lowMax) return "Low";
   if (count <= medMax) return "Medium";
@@ -1757,7 +1757,7 @@ function summarizeCheckpoint(loc) {
     vehicles = jb + sg;
     total = jb + sg;
   }
-  return { jb, sg, vehicles, bikes, total, level: total !== null ? trafficLevel(total, 30, 65) : "Unavailable" };
+  return { jb, sg, vehicles, bikes, total, level: total !== null ? trafficLevel(total, 40, 90) : "Unavailable" };
 }
 
 function simpleSummaryHtml(loc, title) {

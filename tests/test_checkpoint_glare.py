@@ -65,7 +65,7 @@ class CheckpointGlareTests(unittest.TestCase):
         }
         traffic = {"schema": 2, "last_updated": GENERATED, "woodlands": wood, "tuas": tuas}
         panel = mod.render_checkpoint_ai(traffic, "woodlands")
-        self.assertIn("Heavy", panel)
+        self.assertIn("Medium", panel)
         self.assertIn("Towards JB:", panel)
         self.assertIn("~60+", panel)
         self.assertIn("Towards SG:", panel)
@@ -78,7 +78,7 @@ class CheckpointGlareTests(unittest.TestCase):
         self.assertIn("Lighter to JB: Tuas", advisor)
         self.assertIn("is-recommended", advisor)
         home = mod.render_home_snapshot(traffic, {}, {}, {}, {}, {})
-        self.assertIn("Heavy (~60+ JB)", home)
+        self.assertIn("Medium (~60+ JB)", home)
         self.assertIn("Medium (~50+ JB)", home)
 
     @unittest.skipUnless(shutil.which("node"), "Node is required for the live-renderer test")
