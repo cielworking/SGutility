@@ -2,58 +2,58 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-20T14:16:35.987240+00:00",
+  "last_updated": "2026-12-20T14:28:45.412407+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-20T22:16:06+08:00",
+        "timestamp": "2026-12-20T22:26:07+08:00",
         "count_quality": "available",
-        "total_vehicles": 89,
+        "total_vehicles": 78,
         "counts": {
-          "car": 80,
+          "car": 73,
           "motorcycle": 1,
-          "bus": 1,
-          "truck": 7
+          "bus": 4,
+          "truck": 0
         },
-        "towards_jb": 12,
+        "towards_jb": 15,
         "towards_jb_status": "Low",
-        "towards_sg": 77,
-        "towards_sg_status": "Heavy"
+        "towards_sg": 63,
+        "towards_sg_status": "Medium"
       },
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-20T22:16:06+08:00",
+        "timestamp": "2026-12-20T22:26:07+08:00",
         "count_quality": "available",
-        "total_vehicles": 82,
+        "total_vehicles": 260,
         "counts": {
-          "car": 75,
-          "motorcycle": 4,
+          "car": 64,
+          "motorcycle": 191,
           "bus": 1,
-          "truck": 2
+          "truck": 4
         },
-        "towards_jb": 65,
-        "towards_jb_status": "Medium",
-        "towards_sg": 17,
+        "towards_jb": 240,
+        "towards_jb_status": "Heavy",
+        "towards_sg": 20,
         "towards_sg_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 171,
-    "weighted_load": 179.5,
+    "total_vehicles": 338,
+    "weighted_load": 251.0,
     "counts": {
-      "car": 155,
-      "motorcycle": 5,
-      "bus": 2,
-      "truck": 9
+      "car": 137,
+      "motorcycle": 192,
+      "bus": 5,
+      "truck": 4
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 77,
+    "towards_jb": 255,
     "towards_jb_status": "Heavy",
-    "towards_sg": 94,
+    "towards_sg": 83,
     "towards_sg_status": "Heavy",
     "status": "Heavy"
   },
@@ -62,49 +62,49 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-20T22:16:06+08:00",
+        "timestamp": "2026-12-20T22:26:07+08:00",
         "count_quality": "available",
-        "total_vehicles": 65,
+        "total_vehicles": 56,
         "counts": {
-          "car": 61,
-          "motorcycle": 1,
+          "car": 45,
+          "motorcycle": 7,
           "bus": 1,
-          "truck": 2
+          "truck": 3
         },
-        "towards_sg": 39,
+        "towards_sg": 37,
         "towards_sg_status": "Medium",
-        "towards_jb": 26,
+        "towards_jb": 19,
         "towards_jb_status": "Low"
       },
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-20T22:16:06+08:00",
+        "timestamp": "2026-12-20T22:26:07+08:00",
         "count_quality": "available",
-        "total_vehicles": 15,
+        "total_vehicles": 19,
         "counts": {
-          "car": 14,
-          "motorcycle": 1,
+          "car": 19,
+          "motorcycle": 0,
           "bus": 0,
           "truck": 0
         },
-        "towards_jb": 15,
+        "towards_jb": 19,
         "towards_jb_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 80,
-    "weighted_load": 82.0,
+    "total_vehicles": 75,
+    "weighted_load": 75.5,
     "counts": {
-      "car": 75,
-      "motorcycle": 2,
+      "car": 64,
+      "motorcycle": 7,
       "bus": 1,
-      "truck": 2
+      "truck": 3
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 41,
+    "towards_jb": 38,
     "towards_jb_status": "Medium",
-    "towards_sg": 39,
+    "towards_sg": 37,
     "towards_sg_status": "Medium",
     "status": "Medium"
   }
