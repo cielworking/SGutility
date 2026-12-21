@@ -1067,6 +1067,23 @@ def busiest_level(*levels: str) -> str:
     return max(valid, key=lambda lv: order[lv]) if valid else "Unavailable"
 
 
+def _is_4703_headlight_towards_sg(arr, box) -> bool:
+    """Auto-detect night-time SG-bound vehicles inside 4703's middle lane by white headlights vs red taillights."""
+    import numpy as np
+
+    H, W = arr.shape[:2]
+    x1, y1 = max(0, int(box[0])), max(0, int(box[1]))
+    x2, y2 = min(W, int(box[2])), min(H, int(box[3]))
+    crop = arr[y1:y2, x1:x2]
+    if crop.size == 0:
+        return False
+    R, G, B = crop[..., 0], crop[..., 1], crop[..., 2]
+    gray = 0.299 * R + 0.587 * G + 0.114 * B
+    white_hl = int(((gray >= 215.0) & (np.abs(R - B) < 38.0)).sum())
+    red_tl = int(((R >= 145.0) & ((R - G) >= 35.0) & ((R - B) >= 35.0)).sum())
+    return white_hl >= 12 and white_hl >= red_tl * 1.5
+
+
 def analyze_camera(sess, cam, save_samples_dir):
     cid, stamp = cam["camera_id"], cam.get("timestamp")
     lanes = LANES[cid]["lanes"]
@@ -1095,6 +1112,9 @@ def analyze_camera(sess, cam, save_samples_dir):
     night = is_night(stamp)
 
     # Always run vehicle detection and keep rough estimates (never wipe out frames for glare/contraflow).
+    import numpy as np
+
+    img_arr = np.asarray(img, dtype=np.float32) if (night and cid == "4703") else None
     found = []
     boxes, scores, classes = detect_vehicles(sess, img, camera_id=cid)
     for box, score, cls in zip(boxes, scores, classes):
@@ -1108,6 +1128,13 @@ def analyze_camera(sess, cam, save_samples_dir):
             continue
         if cid == "4703" and cls == 2 and u - x < 9:
             continue
+        if (
+            img_arr is not None
+            and d == "towards_jb"
+            and point_in_polygon((box[0] + box[2]) / 2.0, box[1] + 0.8 * (box[3] - box[1]), TUAS_4703_CONTRAFLOW_WEDGE)
+            and _is_4703_headlight_towards_sg(img_arr, box)
+        ):
+            d = "towards_sg"
         found.append((d, box, float(score), int(cls)))
 
     if night and cid == "4703" and detect_onnx_format(sess) == "yolox":
