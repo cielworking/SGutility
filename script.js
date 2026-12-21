@@ -104,12 +104,27 @@ function matchingScan(key, feeds, photos, now) {
   const ids = approachIds[key];
   const candidates = [];
   let previous = null;
+  const singles = new Map();
   const timestamps = ids.map(id => photos.get(id));
   const photoTime = timestamps.every(Number.isFinite) ? Math.min(...timestamps) : null;
   for (const feed of feeds) {
     const group = feed?.[key];
     if (feed?.schema !== 2 || !Array.isArray(group?.cameras)) continue;
     const rows = ids.map(id => group.cameras.find(c => c?.camera_id === id));
+    for (const c of rows) {
+      if (c?.count_quality !== "available" || !c.density) continue;
+      const stamp = Date.parse(c.timestamp);
+      if (!(stamp <= now && stamp > now - scanLifetime) ||
+          (photos.has(c.camera_id) && photos.get(c.camera_id) !== stamp)) continue;
+      const levels = [];
+      for (const [d,label] of [["towards_jb","JB"],["towards_sg","SG"]]) {
+        const level = c.density[d]?.level;
+        if (["Low","Medium","Heavy"].includes(level) && Number.isSafeInteger(c[d]) && c[d] >= 0)
+          levels.push(label + ": " + level);
+      }
+      if (levels.length && stamp > (singles.get(c.camera_id)?.stamp ?? 0))
+        singles.set(c.camera_id, {id:c.camera_id,stamp,levels});
+    }
     if (!rows.every(c => c?.count_quality === "available" && c.density &&
         ["towards_jb", "towards_sg"].every(d => (c.camera_id === "4713" && d === "towards_sg") ||
           (Number.isSafeInteger(c[d]) && c[d] >= 0 && ["Low","Medium","Heavy"].includes(c.density[d]?.level))))) continue;
@@ -124,7 +139,7 @@ function matchingScan(key, feeds, photos, now) {
     }
     candidates.push(scan);
   }
-  return candidates.sort((a,b) => b.oldest - a.oldest)[0] || {cameras:[], pending:true, previous, photoTime};
+  return candidates.sort((a,b) => b.oldest - a.oldest)[0] || {cameras:[], pending:true, previous, photoTime, singles:[...singles.values()]};
 }
 
 function syncTraffic() {
@@ -141,7 +156,7 @@ function syncTraffic() {
     [key, matchingScan(key, trafficFeeds, photos, now)]));
   clearTimeout(laneExpiry);
   const expiry = Math.min(...Object.values(checkpointTraffic).map(g =>
-    g.pending ? (g.previous?.oldest ?? Infinity) + 1800000 : g.oldest + scanLifetime));
+    g.pending ? Math.min((g.previous?.oldest ?? Infinity) + 1800000, ...g.singles.map(c => c.stamp + scanLifetime)) : g.oldest + scanLifetime));
   if (Number.isFinite(expiry)) laneExpiry = setTimeout(syncTraffic, expiry - now + 1);
   renderCheckpointAi();
   renderGlance();
@@ -2037,8 +2052,11 @@ function ensureCheckpointPanelExtras() {
 
 function simpleSummaryHtml(loc, title, actionsHtml = "") {
   if (loc?.pending) {
+    const partial = (loc.singles || []).map(c =>
+      `<p><strong>Camera ${c.id} only · ${escapeHtml(shortClockSgt(new Date(c.stamp).toISOString()))} SGT</strong><br>${c.levels.join(" · ")}</p>`
+    ).join("");
     const delayed = loc.photoTime && Date.now() - loc.photoTime >= scanLifetime;
-    const message = delayed
+    const message = partial ? "Partial coverage. No combined checkpoint rating." : delayed
       ? `Camera feed delayed. Oldest photo: ${escapeHtml(shortClockSgt(new Date(loc.photoTime).toISOString()))} SGT. Live rating paused.`
       : "No matching AI scan yet. Checking for updates every minute.";
     const last = loc.previous;
@@ -2049,7 +2067,7 @@ function simpleSummaryHtml(loc, title, actionsHtml = "") {
       <p>JB-bound: ${earlier.jbLevel} · Singapore-bound: ${earlier.sgLevel}</p>
     </details>` : "";
     return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong>${actionsHtml}</div>
-      <p class="ai-traffic-disclaimer">${message}</p>${history}`;
+      ${partial}<p class="ai-traffic-disclaimer">${message}</p>${history}`;
   }
   const s = summarizeCheckpoint(loc);
   if (s.total === null) {
@@ -2117,7 +2135,7 @@ function renderTravelAdvisor() {
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">Ratings reflect visible road density. Counts cover both cameras and do not measure waiting time.</p>`;
+    <p class="ai-traffic-disclaimer">Ratings reflect visible road density, not waiting time.</p>`;
 }
 
 function initTravelAdvisorFreshness() {
@@ -2152,7 +2170,7 @@ function renderLegacyCheckpointPanels() {
     const title = key === "woodlands" ? "Woodlands Checkpoint" : "Tuas Checkpoint";
     panel.innerHTML = simpleSummaryHtml(loc, title, panelActionsHtml(key, loc)) +
       panelWeatherNoteHtml(key) +
-      '<p class="ai-traffic-disclaimer">Ratings reflect visible road density. Counts cover both cameras and do not measure waiting time.</p>';
+      '<p class="ai-traffic-disclaimer">Ratings reflect visible road density, not waiting time.</p>';
   });
   if (!window.__etaModeBound && typeof document.addEventListener === "function") {
     window.__etaModeBound = true;

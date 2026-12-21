@@ -38,6 +38,12 @@ class DensityTests(unittest.TestCase):
                     self.assertEqual(ai.queue_profile(image,cid,direction,True,sparse)["level"],"Low")
                     self.assertEqual(ai.queue_profile(image,cid,direction,True,dense)["level"],"Heavy")
 
+    def test_compatible_camera_dimensions(self):
+        for size in ((320,180), (640,360), (1280,720), (1920,1069), (1920,1080)):
+            self.assertEqual(ai.normalize_camera_frame(Image.new("RGB",size)).size,(1920,1080))
+        for size in ((640,480), (120,80), (360,640)):
+            self.assertIsNone(ai.normalize_camera_frame(Image.new("RGB",size)))
+
     def test_uniform_glare_is_not_a_queue(self):
         image = Image.new("RGB", (1920,1080), "white")
         for cid in ai.LANES:

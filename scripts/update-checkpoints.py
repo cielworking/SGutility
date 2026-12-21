@@ -60,7 +60,7 @@ def refresh_delayed_frames(frames, now):
             if all(frames.get(cid, {}).get("timestamp", "") >= cutoff for cid in ("2701","2702","4703","4713")):
                 break
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
-            print(f"Fallback camera feed unavailable: {type(exc).__name__}")
+            print(f"Fallback camera feed unavailable: {url} {type(exc).__name__} {getattr(getattr(exc, 'response', None), 'status_code', '')}")
 
 
 def main():

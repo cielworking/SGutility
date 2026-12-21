@@ -1093,6 +1093,16 @@ def compare_scans(current, previous):
                 profile["interval_seconds"] = round(gap)
 
 
+def normalize_camera_frame(img):
+    """Map equivalent wide frames onto the detector's 1920x1080 lane masks."""
+    from PIL import Image
+    width, height = img.size
+    if not (320 <= width <= 4096 and 175 <= height <= 2304 and abs((width / height) / (16 / 9) - 1) <= .04):
+        return None
+    rgb = img.convert("RGB")
+    return rgb if rgb.size == (1920, 1080) else rgb.resize((1920, 1080), Image.Resampling.BILINEAR)
+
+
 def analyze_camera(sess, cam, save_samples_dir):
     cid, stamp = cam["camera_id"], cam.get("timestamp")
     lanes = LANES[cid]["lanes"]
@@ -1110,9 +1120,10 @@ def analyze_camera(sess, cam, save_samples_dir):
         response = requests.get(url, timeout=15, allow_redirects=False)
         response.raise_for_status()
         img = Image.open(io.BytesIO(response.content))
-        if img.size != (1920, 1080):
+        print(f"Camera {cid} input {img.width}x{img.height} at {stamp}")
+        img = normalize_camera_frame(img)
+        if img is None:
             return unavailable("framing")
-        img = img.convert("RGB")
     except (requests.RequestException, OSError, Image.DecompressionBombError):
         return unavailable("image")
     if save_samples_dir:
