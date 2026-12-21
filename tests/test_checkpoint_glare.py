@@ -63,6 +63,10 @@ class CheckpointGlareTests(unittest.TestCase):
             "counts": {"car": 40, "motorcycle": 1, "bus": 6, "truck": 5},
             "cameras": [{"camera_id": "4703", "timestamp": CAM_TS}, {"camera_id": "4713", "timestamp": CAM_TS}],
         }
+        # Both counts fall in the former Medium band. Density distinguishes them.
+        for group, level in ((wood, "Medium"), (tuas, "Low")):
+            for cam in group["cameras"]:
+                cam["density"] = {"towards_jb": {"level": level}, "towards_sg": {"level": "Low"}}
         traffic = {"schema": 2, "last_updated": GENERATED, "woodlands": wood, "tuas": tuas}
         panel = mod.render_checkpoint_ai(traffic, "woodlands")
         self.assertIn("Medium", panel)
@@ -77,11 +81,13 @@ class CheckpointGlareTests(unittest.TestCase):
         for banned in ("Glare", "Contraflow", "Uncertain", "Limited view", "Queue likely"):
             self.assertNotIn(banned, panel)
         advisor = mod.render_travel_advisor(traffic)
-        self.assertIn("Lighter to JB: Tuas", advisor)
+        self.assertIn("Lower visible density to JB at Tuas", advisor)
         self.assertIn("is-recommended", advisor)
         home = mod.render_home_snapshot(traffic, {}, {}, {}, {}, {})
-        self.assertIn("Medium (~60+ JB)", home)
-        self.assertIn("Medium (~50+ JB)", home)
+        self.assertIn('data-density="woodlands"', home)
+        self.assertNotIn("Medium (~60+ JB)", home)
+        self.assertIn('data-density="tuas"', home)
+        self.assertNotIn("Medium (~50+ JB)", home)
 
     @unittest.skipUnless(shutil.which("node"), "Node is required for the live-renderer test")
     def test_live_browser_logic(self):

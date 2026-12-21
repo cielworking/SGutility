@@ -1204,7 +1204,7 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     total = sum(counts.values())
     weighted = counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"])
     def direction_level(direction):
-        levels = [row[direction + "_status"] for row in rows if direction in LANES[row["camera_id"]]["lanes"]]
+        levels = [row[direction + "_status"] for row in ok_rows if direction in LANES[row["camera_id"]]["lanes"]]
         return "Unavailable" if "Unavailable" in levels else busiest_level(*levels)
 
     jb_status = direction_level("towards_jb")

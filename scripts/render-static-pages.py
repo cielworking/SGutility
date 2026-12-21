@@ -331,6 +331,56 @@ ROUTE_MAP_URLS = {
 }
 
 
+def compute_direction_trends(history, location_key, current_jb, current_sg, current_ts=None):
+    """Compare current direction counts against the previous snapshot (5-90 min earlier)."""
+    empty = {"jb": None, "sg": None}
+    if not history or not isinstance(history, dict):
+        return empty
+    snaps = history.get("snapshots") or []
+    if not snaps or current_jb is None or current_sg is None:
+        return empty
+    jb_key = f"{location_key}_to_jb"
+    sg_key = f"{location_key}_to_sg"
+
+    def parse_iso(val):
+        if not val:
+            return None
+        try:
+            dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone(timedelta(hours=8)))
+        except ValueError:
+            return None
+
+    ref_dt = parse_iso(current_ts) or parse_iso(snaps[-1].get("timestamp_sgt"))
+    if not ref_dt:
+        return empty
+    prev = None
+    for snap in reversed(snaps):
+        dt = parse_iso(snap.get("timestamp_sgt"))
+        if not dt:
+            continue
+        age_min = (ref_dt - dt).total_seconds() / 60.0
+        if age_min < 5:
+            continue
+        if age_min > 90:
+            break
+        if isinstance(snap.get(jb_key), (int, float)) and isinstance(snap.get(sg_key), (int, float)):
+            prev = snap
+            break
+    if not prev:
+        return empty
+
+    def trend_obj(now_val, old_val):
+        diff = int(now_val) - int(old_val)
+        if diff >= 10:
+            return {"dir": "up", "symbol": "↑", "label": "Building", "diff": diff}
+        if diff <= -10:
+            return {"dir": "down", "symbol": "↓", "label": "Easing", "diff": diff}
+        return {"dir": "flat", "symbol": "→", "label": "Steady", "diff": diff}
+
+    return {"jb": trend_obj(current_jb, prev[jb_key]), "sg": trend_obj(current_sg, prev[sg_key])}
+
+
 def density_trend(loc, direction):
     changes = [cam["density"][direction].get("change_pp") for cam in loc.get("cameras", [])
                if direction in cam.get("density", {})]

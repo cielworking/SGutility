@@ -6,7 +6,7 @@ class RangeTests(unittest.TestCase):
     def test_static_and_travel(self):
         renderer = load("render-static-pages.py")
         cam = dict(camera_id="4713", timestamp=renderer.datetime.now(renderer.timezone.utc).isoformat(),
-                   towards_jb=32, towards_jb_status="Medium",
+                   towards_jb=32, towards_jb_status="Low", density={"towards_jb":{"level":"Low"}},
                    counts=dict(car=26, motorcycle=6, bus=0, truck=0))
         group = {"cameras": [cam]}
         summary = renderer.render_checkpoint_ai({"tuas": group}, "tuas")

@@ -85,6 +85,16 @@ ctx.checkpointTraffic = {
   },
 };
 
+for (const key of ["woodlands", "tuas"]) {
+  const group = ctx.checkpointTraffic[key];
+  group.oldest = Date.parse(TS);
+  for (const cam of group.cameras) {
+    cam.density = {
+      towards_jb: {level: key === "woodlands" ? "Medium" : "Low", change_pp: 12},
+      towards_sg: {level: "Low", change_pp: 1}
+    };
+  }
+}
 vm.runInContext("renderCheckpointAi()", ctx);
 assert.match(ctx.panel.innerHTML, /Towards JB<\/strong>.*is-medium">Medium<\/span>.*~60\+/);
 assert.match(ctx.panel.innerHTML, /Towards SG<\/strong>.*is-low">Low<\/span>.*~10\+/);
@@ -101,7 +111,7 @@ assert.doesNotMatch(ctx.panel.innerHTML, /Maps →|google\.com\/maps/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Est\. vehicles:|Est\. bikes:/);
 assert.doesNotMatch(ctx.panel.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
 
-assert.match(ctx.advisor.innerHTML, /Lighter to JB: Tuas \(~50\+ vs ~60\+\)/);
+assert.match(ctx.advisor.innerHTML, /Lower visible density to JB at Tuas/);
 assert.match(ctx.advisor.innerHTML, /is-recommended/);
 assert.doesNotMatch(ctx.advisor.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
 

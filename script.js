@@ -1691,7 +1691,7 @@ function formatNextAiScan(isoStr, intervalMins = 15) {
 }
 
 // Use the actual analyzed frames, not the time the JSON file was written.
-const MAX_ADVISOR_FRAME_AGE_MS = scanLifetime;
+const MAX_ADVISOR_FRAME_AGE_MS = 10 * 60 * 1000;
 const MAX_ADVISOR_FRAME_SKEW_MS = 60000;
 const ADVISOR_CAMERA_IDS = { woodlands: ["2701", "2702"], tuas: ["4703", "4713"] };
 let travelAdvisorExpiry;
@@ -2027,7 +2027,7 @@ function simpleSummaryHtml(loc, title, actionsHtml = "") {
   if (s.total === null) {
     return `<div class="ai-traffic-head"><div><strong>${escapeHtml(title)}</strong> <span class="ai-status-pill">Updating</span></div>${actionsHtml}</div>`;
   }
-  const stamp = new Date(loc.oldest).toISOString();
+  const stamp = new Date(loc.oldest ?? Date.parse(loc.cameras[0].timestamp)).toISOString();
   const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
   const pill = lv => (lv && lv !== "Unavailable" ? `<span class="ai-status-pill is-${lv.toLowerCase()}">${lv}</span>` : "");
