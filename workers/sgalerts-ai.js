@@ -13,15 +13,8 @@ const LOCATIONS = {
     "4713": [1.347645829, 103.6366955],
 };
 
-const MODEL_VERSION = "v19-dfine-m-bridge-cap";
+const MODEL_VERSION = "v20-road-density";
 const MAIN = {woodlands: ["2701", "2702"], tuas: ["4703", "4713"]};
-
-function levelFromCount(n, lowMax = 35, medMax = 75) {
-  if (!Number.isSafeInteger(n) || n < 0) return "Unavailable";
-  if (n <= lowMax) return "Low";
-  if (n <= medMax) return "Medium";
-  return "Heavy";
-}
 
 function busiestLevel(...levels) {
   const rank = { Low: 0, Medium: 1, Heavy: 2 };
@@ -35,11 +28,13 @@ function checkedGroup(group, ids, now) {
     const timestamp = source?.timestamp;
     const age = now - Date.parse(timestamp);
     const fresh = typeof timestamp === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp) &&
-      age >= 0 && age < 1800000;
+      age >= 0 && age < 600000 && source.count_quality === "available" && !!source.density;
     const cam = {
       camera_id,
       timestamp: timestamp || null,
       label: source?.label,
+      density: fresh ? source.density : null,
+      counts: fresh ? source.counts : null,
       count_quality: fresh ? "available" : "stale",
     };
     for (const d of ["towards_jb", "towards_sg"]) {
@@ -47,13 +42,16 @@ function checkedGroup(group, ids, now) {
       const val = source?.[d];
       const known = fresh && Number.isSafeInteger(val) && val >= 0;
       cam[d] = known ? val : null;
-      cam[d + "_status"] = known ? levelFromCount(val, 35, 75) : "Unavailable";
+      cam[d + "_status"] = known ? busiestLevel(source.density[d]?.level) : "Unavailable";
     }
     return cam;
   });
   const usable = cameras.filter(c => c.count_quality === "available" && (c.towards_jb !== null || c.towards_sg !== null));
   const result = { schema: 2, cameras, total_vehicles: null, counts: group?.counts ?? null, weighted_load: group?.weighted_load ?? null };
-  if (!usable.length) {
+  const times = usable.map(c => Date.parse(c.timestamp));
+  if (usable.length !== ids.length || Math.max(...times) - Math.min(...times) > 60000 || usable.some(c => c.towards_jb_status === "Unavailable" ||
+      (c.camera_id !== "4713" && c.towards_sg_status === "Unavailable"))) {
+    result.counts = result.weighted_load = null;
     result.status = "Unavailable";
     result.towards_jb = null;
     result.towards_sg = null;
@@ -67,8 +65,8 @@ function checkedGroup(group, ids, now) {
   result.towards_jb = jb;
   result.towards_sg = sg;
   result.total_vehicles = total;
-  result.towards_jb_status = levelFromCount(jb, 35, 75);
-  result.towards_sg_status = levelFromCount(sg, 35, 75);
+  result.towards_jb_status = busiestLevel(...usable.map(c => c.towards_jb_status));
+  result.towards_sg_status = busiestLevel(...usable.map(c => c.towards_sg_status));
   result.status = busiestLevel(result.towards_jb_status, result.towards_sg_status);
   return result;
 }
@@ -161,7 +159,7 @@ export default {
       if (data.schema !== 2 || !data.woodlands || !data.tuas) throw Error();
       const now = Date.now();
       const payload = {schema: 2, ok: true, model_version: MODEL_VERSION, model: data.model,
-        last_updated: data.last_updated, source_mode: "yolox-github"};
+        last_updated: data.last_updated, source_mode: "dfine-github"};
       for (const [key, ids] of Object.entries(MAIN)) payload[key] = checkedGroup(data[key], ids, now);
       return Response.json(payload, {headers});
     } catch {

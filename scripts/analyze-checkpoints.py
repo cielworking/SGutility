@@ -595,64 +595,6 @@ TUAS_4713_REF_ROAD = [
 ]
 
 
-# Far upper-right Singapore-bound carriageway on Camera 2701 (1920x1080 space),
-# where night-time headlight bloom causes D-FINE-M to miss densely packed distant cars.
-WOODLANDS_2701_FAR_SG = [
-    (1460, 480),
-    (1920, 270),
-    (1920, 415),
-    (1540, 610),
-]
-
-
-def estimate_2701_far_sg_queue(img) -> int:
-    import numpy as np
-    from PIL import Image, ImageDraw
-
-    W, H = img.size
-    if W < 320 or H < 200:
-        return 0
-    sx, sy = W / 1920.0, H / 1080.0
-    m = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in WOODLANDS_2701_FAR_SG], fill=255)
-    roi = np.asarray(m) > 0
-    if not np.any(roi):
-        return 0
-    g = np.asarray(img.convert("L"), dtype=np.float32)
-    mean_val = float(g[roi].mean())
-    b200 = float((g[roi] >= 200.0).mean())
-    if mean_val < 130.0 or b200 < 0.045:
-        return 0
-    return max(0, min(55, int(round((b200 - 0.025) * 600.0))))
-
-
-def estimate_4713_night_queue(img) -> int:
-    import numpy as np
-    from PIL import Image, ImageDraw
-
-    W, H = img.size
-    if W < 320 or H < 200:
-        return 0
-    sx, sy = W / 1920.0, H / 1080.0
-
-    def pmask(pts):
-        m = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in pts], fill=255)
-        return np.asarray(m) > 0
-
-    dk = pmask(TUAS_4713_VIADUCT_DECK)
-    rf = pmask(TUAS_4713_REF_ROAD)
-    if not np.any(dk) or not np.any(rf):
-        return 0
-    g = np.asarray(img.convert("L"), dtype=np.float32)
-    excess = float(g[dk].mean() - g[rf].mean())
-    b200 = float((g[dk] >= 200.0).mean())
-    ref_b200 = float((g[rf] >= 200.0).mean())
-    if excess < 30.0 or (b200 - ref_b200) < 0.020:
-        return 0
-    return max(0, min(90, int(round(30.0 + (b200 - 0.020) * 1000.0))))
-
-
 def estimate_4713_bike_lane_count(img) -> int:
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter
@@ -1084,6 +1026,73 @@ def _is_4703_headlight_towards_sg(arr, box) -> bool:
     return white_hl >= 12 and white_hl >= red_tl * 1.5
 
 
+# Eight equal sections along the existing road masks. These are initial
+# geometry heuristics, not measurements of speed or immigration wait times.
+# Minimum independent detections, adjacent occupied sections (medium/heavy).
+QUEUE_LIMITS = {
+    "2701": (8, 16, 3, 5),   # diagonal bridge
+    "2702": (6, 12, 3, 5),   # shorter split approach
+    "4703": (8, 16, 3, 5),   # Second Link
+    "4713": (6, 12, 3, 5),   # outbound ramp
+}
+
+
+def queue_profile(img, cid, direction, night, boxes):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    gray, mask, axis, bins = lane_pixels(img, cid, direction, night)
+    paint = Image.new("L", (768, 432))
+    draw = ImageDraw.Draw(paint)
+    centers = []
+    for box in boxes:
+        x, y, u, v = (float(value) / 2.5 for value in box)
+        cx, cy = int((x + u) / 2), int(y + .8 * (v - y))
+        if 0 <= cx < 768 and 0 <= cy < 432 and mask[cy, cx]:
+            draw.rectangle((x, y, u, v), fill=1)
+            centers.append(axis[cy, cx])
+    covered = mask & (np.asarray(paint) > 0)
+    area = np.histogram(axis[mask], bins)[0]
+    occupancy = np.histogram(axis[covered], bins)[0] / np.maximum(1, area)
+    hits = np.histogram(centers, bins)[0]
+    # A truck spanning several sections must not look like a line of cars.
+    run = longest = 0
+    for dense in (occupancy >= .30) & (hits > 0):
+        run = run + 1 if dense else 0
+        longest = max(longest, run)
+    medium, heavy, short, long = QUEUE_LIMITS[cid]
+    level = "Low"
+    if len(centers) >= heavy and longest >= long:
+        level = "Heavy"
+    elif len(centers) >= medium and longest >= short:
+        level = "Medium"
+    # A washed-out view with little detector support cannot establish light traffic.
+    if night and level == "Low" and (gray[mask] > 240).mean() > .15:
+        level = "Unavailable"
+    return dict(level=level, adjacent_sections=longest, occupancy=[round(float(x), 3) for x in occupancy])
+
+
+def compare_scans(current, previous):
+    """Report changes in occupied road area only, never infer vehicle speed."""
+    for row in current["cameras"]:
+        old = next((r for r in previous.get("cameras", []) if r["camera_id"] == row["camera_id"]), None)
+        if not old or not old.get("density") or not row.get("density"):
+            continue
+        try:
+            gap = (frame_time(row["timestamp"]) - frame_time(old["timestamp"])).total_seconds()
+        except (TypeError, ValueError, KeyError):
+            continue
+        if not 0 < gap <= 1200 or is_night(row["timestamp"]) != is_night(old["timestamp"]):
+            continue
+        for key, profile in row["density"].items():
+            before = old["density"].get(key, {})
+            if before.get("level") not in ("Low", "Medium", "Heavy") or profile["level"] == "Unavailable":
+                continue
+            if len(before.get("occupancy", [])) == 8:
+                profile["change_pp"] = round(100 * (sum(profile["occupancy"]) - sum(before["occupancy"])) / 8, 1)
+                profile["interval_seconds"] = round(gap)
+
+
 def analyze_camera(sess, cam, save_samples_dir):
     cid, stamp = cam["camera_id"], cam.get("timestamp")
     lanes = LANES[cid]["lanes"]
@@ -1159,33 +1168,18 @@ def analyze_camera(sess, cam, save_samples_dir):
             counts["motorcycle"] += extra_viaduct_bikes
             dir_counts["towards_jb"] += extra_viaduct_bikes
             extra_est += extra_viaduct_bikes
-    elif night and cid == "2701" and "towards_sg" in dir_counts:
-        far_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2701_FAR_SG]
-        existing_far = sum(
-            1 for fd, box, _, _ in found
-            if fd == "towards_sg"
-            and point_in_polygon((box[0] + box[2]) / 5.0, (box[1] + box[3]) / 5.0, far_poly)
-        )
-        far_est = estimate_2701_far_sg_queue(img)
-        extra_far = max(0, far_est - existing_far)
-        if extra_far > 0:
-            counts["car"] += extra_far
-            dir_counts["towards_sg"] += extra_far
-            extra_est += extra_far
-    elif night and cid == "4713" and "towards_jb" in dir_counts:
-        viaduct_est = estimate_4713_night_queue(img)
-        extra_jb = max(0, viaduct_est - dir_counts["towards_jb"])
-        if extra_jb > 0:
-            counts["car"] += extra_jb
-            dir_counts["towards_jb"] += extra_jb
-            extra_est += extra_jb
-    statuses = {d: traffic_level(dir_counts[d], 35, 75) for d in lanes}
+    # Headlight brightness alone cannot establish a vehicle count. Keep
+    # projected bikes separate from the car-lane density calculation.
+    density = {d: queue_profile(img, cid, d, night,
+                 [box for fd, box, _, cls in found if fd == d and cls != 3]) for d in lanes}
+    statuses = {d: density[d]["level"] for d in lanes}
     result = dict(
         camera_id=cid,
         label=LABELS[cid],
         timestamp=stamp,
         count_quality="available",
         total_vehicles=len(found) + extra_est,
+        density=density,
         counts=counts,
     )
     for d in lanes:
@@ -1209,8 +1203,12 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     towards_sg = sum(int(c.get("towards_sg") or 0) for c in ok_rows if isinstance(c.get("towards_sg"), int))
     total = sum(counts.values())
     weighted = counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"])
-    jb_status = traffic_level(towards_jb, 35, 75)
-    sg_status = traffic_level(towards_sg, 35, 75)
+    def direction_level(direction):
+        levels = [row[direction + "_status"] for row in rows if direction in LANES[row["camera_id"]]["lanes"]]
+        return "Unavailable" if "Unavailable" in levels else busiest_level(*levels)
+
+    jb_status = direction_level("towards_jb")
+    sg_status = direction_level("towards_sg")
     return dict(
         cameras=rows,
         schema=2,
@@ -1354,6 +1352,13 @@ def main() -> None:
         "woodlands": woodlands,
         "tuas": tuas,
     }
+    try:
+        previous = json.loads(TRAFFIC_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        previous = {}
+    if previous.get("model") == model_label:
+        for key in DASHBOARD_CAMERA_IDS:
+            compare_scans(traffic[key], previous.get(key) or {})
     TRAFFIC_FILE.parent.mkdir(parents=True, exist_ok=True)
     TRAFFIC_FILE.write_text(json.dumps(traffic, indent=2), encoding="utf-8")
     history = update_history(traffic)

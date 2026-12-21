@@ -264,6 +264,31 @@ def busiest_level(*levels):
     return max(valid, key=lambda lv: order[lv]) if valid else "Unavailable"
 
 
+def matched_traffic(traffic, photos, now):
+    """Keep each crossing independent when the camera job outruns inference."""
+    output = dict(traffic)
+    for key, ids in (("woodlands", ("2701", "2702")), ("tuas", ("4703", "4713"))):
+        frames = {c["camera_id"]: c.get("timestamp") for c in photos.get(key, [])}
+        rows = {c["camera_id"]: c for c in (traffic.get(key) or {}).get("cameras", [])}
+        times = []
+        for cid in ids:
+            row = rows.get(cid) or {}
+            directions = ("towards_jb",) if cid == "4713" else ("towards_jb", "towards_sg")
+            try:
+                ts = datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
+                photo = datetime.fromisoformat(frames[cid].replace("Z", "+00:00"))
+                if row.get("count_quality") != "available" or ts != photo or not 0 <= (now-ts).total_seconds() < 600:
+                    break
+                if not all(row["density"][d]["level"] in ("Low","Medium","Heavy") for d in directions):
+                    break
+                times.append(ts)
+            except (KeyError, ValueError, TypeError, AttributeError):
+                break
+        if len(times) != 2 or (max(times)-min(times)).total_seconds() > 60:
+            output[key] = {"cameras": [], "pending": True}
+    return output
+
+
 def summarize_group(loc):
     cams = (loc or {}).get("cameras") or []
     ok_cams = [c for c in cams if isinstance(c.get("counts"), dict)]
@@ -288,8 +313,8 @@ def summarize_group(loc):
         total = jb + sg
     else:
         vehicles = bikes = total = None
-    jb_level = traffic_level(jb, 35, 75) if jb is not None else "Unavailable"
-    sg_level = traffic_level(sg, 35, 75) if sg is not None else "Unavailable"
+    jb_level = busiest_level(*(c.get("density", {}).get("towards_jb", {}).get("level") for c in cams))
+    sg_level = busiest_level(*(c.get("density", {}).get("towards_sg", {}).get("level") for c in cams))
     level = busiest_level(jb_level, sg_level)
     return dict(jb=jb, sg=sg, jb_level=jb_level, sg_level=sg_level, vehicles=vehicles, bikes=bikes, total=total, level=level)
 
@@ -306,65 +331,19 @@ ROUTE_MAP_URLS = {
 }
 
 
-def compute_direction_trends(history, location_key, current_jb, current_sg, current_ts=None):
-    """Compare current direction counts against the previous snapshot (5-90 min earlier)."""
-    empty = {"jb": None, "sg": None}
-    if not history or not isinstance(history, dict):
-        return empty
-    snaps = history.get("snapshots") or []
-    if not snaps or current_jb is None or current_sg is None:
-        return empty
-    jb_key = f"{location_key}_to_jb"
-    sg_key = f"{location_key}_to_sg"
-
-    def parse_iso(val):
-        if not val:
-            return None
-        try:
-            dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
-            return dt if dt.tzinfo else dt.replace(tzinfo=timezone(timedelta(hours=8)))
-        except ValueError:
-            return None
-
-    ref_dt = parse_iso(current_ts) or parse_iso(snaps[-1].get("timestamp_sgt"))
-    if not ref_dt:
-        return empty
-    prev = None
-    for snap in reversed(snaps):
-        dt = parse_iso(snap.get("timestamp_sgt"))
-        if not dt:
-            continue
-        age_min = (ref_dt - dt).total_seconds() / 60.0
-        if age_min < 5:
-            continue
-        if age_min > 90:
-            break
-        if isinstance(snap.get(jb_key), (int, float)) and isinstance(snap.get(sg_key), (int, float)):
-            prev = snap
-            break
-    if not prev:
-        return empty
-
-    def trend_obj(now_val, old_val):
-        diff = int(now_val) - int(old_val)
-        if diff >= 10:
-            return {"dir": "up", "symbol": "↑", "label": "Building", "diff": diff}
-        if diff <= -10:
-            return {"dir": "down", "symbol": "↓", "label": "Easing", "diff": diff}
-        return {"dir": "flat", "symbol": "→", "label": "Steady", "diff": diff}
-
-    return {"jb": trend_obj(current_jb, prev[jb_key]), "sg": trend_obj(current_sg, prev[sg_key])}
-
-
-def trend_badge_html(trend):
-    if not trend:
+def density_trend(loc, direction):
+    changes = [cam["density"][direction].get("change_pp") for cam in loc.get("cameras", [])
+               if direction in cam.get("density", {})]
+    if not changes or not all(isinstance(value, (float, int)) for value in changes):
         return ""
-    sign = f"+{trend['diff']}" if trend["diff"] > 0 else str(trend["diff"])
-    title = html.escape(f"{trend['label']} vs earlier ({sign})", quote=True)
-    return (
-        f'<span class="ai-trend is-{trend["dir"]}" title="{title}" '
-        f'aria-label="{title}">{trend["symbol"]}</span>'
-    )
+    delta = sum(changes) / len(changes)
+    state, symbol, label = ("flat", "→", "Similar road occupancy")
+    if delta > 5:
+        state, symbol, label = ("up", "↑", "More road occupied")
+    elif delta < -5:
+        state, symbol, label = ("down", "↓", "Less road occupied")
+    title = label + " since previous scan"
+    return f'<span class="ai-trend is-{state}" title="{title}" aria-label="{title}">{symbol}</span>'
 
 
 WEATHER_CORRIDORS = {
@@ -583,7 +562,7 @@ def panel_actions_html(location_key, weather=None, crossing_eta=None, loc=None):
     )
 
 
-def simple_summary_html(loc, title, trends=None, actions_html=""):
+def simple_summary_html(loc, title, actions_html=""):
     s = summarize_group(loc)
     if s["total"] is None:
         return (
@@ -597,8 +576,8 @@ def simple_summary_html(loc, title, trends=None, actions_html=""):
     sg_slug = s["sg_level"].lower() if s["sg_level"] != "Unavailable" else "unknown"
     jb_pill = f'<span class="ai-status-pill is-{jb_slug}">{s["jb_level"]}</span>' if s["jb_level"] != "Unavailable" else ""
     sg_pill = f'<span class="ai-status-pill is-{sg_slug}">{s["sg_level"]}</span>' if s["sg_level"] != "Unavailable" else ""
-    jb_trend = trend_badge_html((trends or {}).get("jb"))
-    sg_trend = trend_badge_html((trends or {}).get("sg"))
+    jb_trend = density_trend(loc, "towards_jb")
+    sg_trend = density_trend(loc, "towards_sg")
     stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
     clock = f"{stamp} SGT" if stamp != "recently" else "recently"
     return (
@@ -619,15 +598,13 @@ def render_checkpoint_ai(traffic, location_key, weather=None, history=None, cros
     loc = traffic.get(location_key) or {}
     title = "Woodlands Checkpoint" if location_key == "woodlands" else "Tuas Checkpoint"
     s = summarize_group(loc)
-    cam_ts = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None)
-    trends = compute_direction_trends(history, location_key, s["jb"], s["sg"], current_ts=cam_ts)
-    actions = panel_actions_html(location_key, weather=weather, crossing_eta=crossing_eta, loc=loc)
+    actions = "" if loc.get("pending") else panel_actions_html(location_key, weather=weather, crossing_eta=crossing_eta, loc=loc)
     weather_note = panel_weather_note_html(weather, location_key)
     return (
         f'<div class="ai-traffic-panel" data-checkpoint-ai="{html.escape(location_key, quote=True)}">'
-        f'{simple_summary_html(loc, title, trends=trends, actions_html=actions)}'
+        f'{simple_summary_html(loc, title, actions_html=actions)}'
         f'{weather_note}'
-        f'<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>'
+        f'<p class="ai-traffic-disclaimer">Ratings reflect visible road density. Counts cover both cameras and do not measure waiting time.</p>'
         f'</div>'
     )
 
@@ -849,18 +826,20 @@ def render_travel_advisor(traffic, weather=None):
     t_psi_val = psi_readings.get("west")
     w_psi_str = f"PSI {w_psi_val} ({psi_band(w_psi_val)})" if isinstance(w_psi_val, (int, float)) else "PSI Good"
     t_psi_str = f"PSI {t_psi_val} ({psi_band(t_psi_val)})" if isinstance(t_psi_val, (int, float)) else "PSI Good"
-    headline = "Live traffic estimate (Low / Medium / Heavy)"
-    w_cls = ""
-    t_cls = ""
-    if ws["jb"] is not None and ts["jb"] is not None:
-        if ts["jb"] < ws["jb"]:
-            headline = f'Lighter to JB: Tuas ({rough_count(ts["jb"])} vs {rough_count(ws["jb"])})'
-            t_cls = " is-recommended"
-        elif ws["jb"] < ts["jb"]:
-            headline = f'Lighter to JB: Woodlands ({rough_count(ws["jb"])} vs {rough_count(ts["jb"])})'
-            w_cls = " is-recommended"
-        else:
-            headline = f'Similar traffic to JB ({rough_count(ws["jb"])} each)'
+    headline = "Compare camera views towards JB"
+    w_cls = t_cls = ""
+    ranks = {"Low": 0, "Medium": 1, "Heavy": 2}
+    scan_times = [datetime.fromisoformat(c["timestamp"].replace("Z", "+00:00"))
+                  for group in (w, t) for c in group.get("cameras", []) if c.get("density")]
+    if (len(scan_times) == 4 and (max(scan_times) - min(scan_times)).total_seconds() <= 60
+            and ws["jb_level"] in ranks and ts["jb_level"] in ranks):
+        diff = ranks[ws["jb_level"]] - ranks[ts["jb_level"]]
+        if diff:
+            headline = "Lower visible density to JB at " + ("Tuas" if diff > 0 else "Woodlands")
+            if diff > 0:
+                t_cls = " is-recommended"
+            else:
+                w_cls = " is-recommended"
     return f"""<div class="ai-traffic-head">
       <div>
         <span class="ai-traffic-kicker">Which Crossing Now? · Rough Estimate</span>
@@ -879,7 +858,7 @@ def render_travel_advisor(traffic, weather=None):
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>"""
+    <p class="ai-traffic-disclaimer">Ratings reflect visible road density. Counts cover both cameras and do not measure waiting time.</p>"""
 
 
 def render_news_static(news_data):
@@ -1205,20 +1184,6 @@ def render_speed_cameras_directory(cameras_data):
 
 
 def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_count=100):
-    w = (traffic or {}).get("woodlands") or {}
-    t = (traffic or {}).get("tuas") or {}
-    ws = summarize_group(w)
-    ts = summarize_group(t)
-
-    def fmt_sum(s):
-        if s["total"] is None:
-            return "Check live cameras"
-        jb = html.escape(rough_count(s["jb"]) if s["jb"] is not None else rough_count(s["total"]))
-        return f'{s["level"]} ({jb} JB)'
-
-    w_summary = fmt_sum(ws)
-    t_summary = fmt_sum(ts)
-
     # Cheapest petrol 95 & 92 & diesel
     cheapest_95 = None
     cheapest_95_brand = ""
@@ -1279,7 +1244,7 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
       <article class="home-utility-card">
         <span class="home-utility-kicker">Checkpoints · Live AI Cameras</span>
         <h2><a href="/travel.html">Woodlands &amp; Tuas Checkpoint Traffic</a></h2>
-        <p>Woodlands: <strong>{w_summary}</strong> · Tuas: <strong>{t_summary}</strong>. View official LTA road cameras and AI vehicle counts before crossing to JB.</p>
+        <p>Towards JB · Woodlands: <strong data-density="woodlands">Check cameras</strong> · Tuas: <strong data-density="tuas">Check cameras</strong>. Compare the latest available LTA camera views.</p>
         <div class="home-utility-links">
           <a href="/woodlands-checkpoint.html">Woodlands Cams</a>
           <a href="/tuas-checkpoint.html">Tuas Cams</a>
@@ -1761,7 +1726,7 @@ def main():
     bto = load_json("bto-projects.json")
 
     try:
-        traffic = load_json("checkpoint-traffic.json")
+        traffic = matched_traffic(load_json("checkpoint-traffic.json"), checkpoints, datetime.now(timezone.utc))
     except FileNotFoundError:
         traffic = None
 

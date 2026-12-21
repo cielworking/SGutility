@@ -57,7 +57,7 @@ async function loadData() {
         .catch(() => {});
     }
 
-    if (needsCheckpoint || document.querySelector("[data-glance]") || document.querySelector("[data-checkpoint-ai]") || document.querySelector("[data-travel-advisor]")) {
+    if (needsCheckpoint || document.querySelector("[data-density], [data-glance]") || document.querySelector("[data-checkpoint-ai]") || document.querySelector("[data-travel-advisor]")) {
       void refreshCheckpointAi();
     }
 
@@ -96,43 +96,60 @@ function hasElement(id) {
 let laneExpiry;
 let latestAiRefresh = 0;
 
+const approachIds = {woodlands: ["2701", "2702"], tuas: ["4703", "4713"]};
+const scanLifetime = 10 * 60 * 1000;
+let trafficFeeds = [];
+
+function matchingScan(key, feeds, photos, now) {
+  const ids = approachIds[key];
+  const candidates = [];
+  for (const feed of feeds) {
+    const group = feed?.[key];
+    if (feed?.schema !== 2 || !Array.isArray(group?.cameras)) continue;
+    const rows = ids.map(id => group.cameras.find(c => c?.camera_id === id));
+    if (!rows.every(c => c?.count_quality === "available" && c.density &&
+        ["towards_jb", "towards_sg"].every(d => (c.camera_id === "4713" && d === "towards_sg") ||
+          (Number.isSafeInteger(c[d]) && c[d] >= 0 && ["Low","Medium","Heavy"].includes(c.density[d]?.level))))) continue;
+    const times = rows.map(c => /(?:Z|[+-]\d{2}:\d{2})$/.test(c.timestamp) ? Date.parse(c.timestamp) : NaN);
+    const oldest = Math.min(...times);
+    if (!(oldest > now - scanLifetime && Math.max(...times) <= now && Math.max(...times) - oldest <= 60000)) continue;
+    if (rows.some((c,i) => photos.has(c.camera_id) && photos.get(c.camera_id) !== times[i])) continue;
+    if (["towards_jb","towards_sg"].some(d => group[d] !== rows.reduce((n,c) => n + (c[d] ?? 0), 0))) continue;
+    candidates.push({...group, cameras:rows, oldest});
+  }
+  return candidates.sort((a,b) => b.oldest - a.oldest)[0] || {cameras:[], pending:true};
+}
+
+function syncTraffic() {
+  const photos = new Map();
+  for (const key of Object.keys(approachIds)) {
+    for (const c of checkpointData[key] || []) photos.set(String(c.camera_id), Date.parse(c.timestamp));
+  }
+  document.querySelectorAll(".camera-view [data-camera-id]").forEach(button => {
+    const img = button.querySelector("img");
+    if (img) photos.set(button.dataset.cameraId, !img.complete || !img.naturalWidth ? NaN : Date.parse(img.dataset.timestamp));
+  });
+  const now = Date.now();
+  checkpointTraffic = Object.fromEntries(Object.keys(approachIds).map(key =>
+    [key, matchingScan(key, trafficFeeds, photos, now)]));
+  clearTimeout(laneExpiry);
+  const expiry = Math.min(...Object.values(checkpointTraffic).filter(g => !g.pending).map(g => g.oldest + scanLifetime));
+  if (Number.isFinite(expiry)) laneExpiry = setTimeout(syncTraffic, expiry - now + 1);
+  renderCheckpointAi();
+  renderGlance();
+}
+
 async function refreshCheckpointAi(force = false) {
   const requestId = ++latestAiRefresh;
-  const options = { cache: "no-store" };
+  const options = {cache:"no-store"};
   if (typeof AbortSignal.timeout === "function") options.signal = AbortSignal.timeout(15000);
-  const [published, live] = await Promise.allSettled([
+  const responses = await Promise.allSettled([
     fetch("/data/checkpoint-traffic.json", options).then(r => r.ok ? r.json() : null),
     fetch("/api/checkpoint-ai" + (force ? "?refresh=1" : ""), options).then(r => r.ok ? r.json() : null),
   ]);
   if (requestId !== latestAiRefresh) return;
-  const gh = published.value;
-  const api = live.value;
-  const latestFrame = data => Math.max(0, ...["woodlands", "tuas"].flatMap(key =>
-    data[key].cameras.map(cam => Date.parse(cam.timestamp) || 0)));
-  const feeds = [api, gh].filter(data => data?.schema === 2 &&
-    ["woodlands", "tuas"].every(key => Array.isArray(data[key]?.cameras)));
-  if (!feeds.length) {
-    checkpointTraffic = {};
-    document.querySelectorAll("[data-checkpoint-ai], [data-travel-advisor], [data-briefing-road]").forEach(panel => {
-      panel.hidden = false;
-      panel.textContent = "Traffic readings unavailable";
-    });
-    document.querySelectorAll(".camera-photo-time").forEach(clock => { clock.hidden = false; });
-    renderGlance();
-    return;
-  }
-  checkpointTraffic = feeds.reduce((best, feed) => latestFrame(feed) > latestFrame(best) ? feed : best);
-  clearTimeout(laneExpiry);
-  const now = Date.now();
-  const remaining = ["woodlands", "tuas"].flatMap(key => checkpointTraffic[key].cameras)
-    .map(cam => Date.parse(cam.timestamp) + 1800000 - now).filter(ms => ms > 0 && ms <= 1800000);
-  if (remaining.length) laneExpiry = setTimeout(() => {
-    renderCheckpointAi();
-    renderGlance();
-    void refreshCheckpointAi();
-  }, Math.min(...remaining) + 1);
-  renderCheckpointAi();
-  renderGlance();
+  trafficFeeds = responses.map(r => r.value).filter(Boolean);
+  syncTraffic();
 }
 
 async function refreshCheckpointData(forceAi = false) {
@@ -179,6 +196,7 @@ async function refreshCheckpointData(forceAi = false) {
 
     // Render camera photos immediately without waiting for AI inference
     renderCheckpoints();
+    syncTraffic();
     updateTravelBriefing(true);
 
     // Refresh camera traffic readings in the background.
@@ -529,7 +547,7 @@ function renderCheckpoints() {
       clock.textContent = missing ? "" : "Photo " + photoTime(img.dataset.timestamp);
       updateCameraTimes(button.closest(".camera-view"));
     };
-    img.onload = img.onerror = update;
+    img.onload = img.onerror = () => { update(); syncTraffic(); };
     const cam = frames.get(button.dataset.cameraId);
     if (cam?.image && Date.parse(cam.timestamp) > (Date.parse(img.dataset.timestamp) || 0)) {
       img.dataset.timestamp = cam.timestamp;
@@ -1673,8 +1691,8 @@ function formatNextAiScan(isoStr, intervalMins = 15) {
 }
 
 // Use the actual analyzed frames, not the time the JSON file was written.
-const MAX_ADVISOR_FRAME_AGE_MS = 30 * 60 * 1000;
-const MAX_ADVISOR_FRAME_SKEW_MS = 15 * 60 * 1000;
+const MAX_ADVISOR_FRAME_AGE_MS = scanLifetime;
+const MAX_ADVISOR_FRAME_SKEW_MS = 60000;
 const ADVISOR_CAMERA_IDS = { woodlands: ["2701", "2702"], tuas: ["4703", "4713"] };
 let travelAdvisorExpiry;
 let travelAdvisorReconnecting = false;
@@ -1761,13 +1779,6 @@ function laneReadings(group, { compact = false, title = "Traffic estimates" } = 
   return `${header}<span class="lane-cameras">${blocks}</span>`;
 }
 
-function trafficLevel(count, lowMax = 35, medMax = 75) {
-  if (!Number.isSafeInteger(count) || count < 0) return "Unavailable";
-  if (count <= lowMax) return "Low";
-  if (count <= medMax) return "Medium";
-  return "Heavy";
-}
-
 function busiestLevel(...levels) {
   const rank = { Low: 0, Medium: 1, Heavy: 2 };
   const valid = levels.filter(l => l in rank);
@@ -1807,8 +1818,8 @@ function summarizeCheckpoint(loc) {
     vehicles = jb + sg;
     total = jb + sg;
   }
-  const jbLevel = jb !== null ? trafficLevel(jb, 35, 75) : "Unavailable";
-  const sgLevel = sg !== null ? trafficLevel(sg, 35, 75) : "Unavailable";
+  const jbLevel = busiestLevel(...cams.map(c => c.density?.towards_jb?.level));
+  const sgLevel = busiestLevel(...cams.map(c => c.density?.towards_sg?.level));
   return { jb, sg, jbLevel, sgLevel, vehicles, bikes, total, level: busiestLevel(jbLevel, sgLevel) };
 }
 
@@ -1934,45 +1945,6 @@ function panelWeatherState(info, locKey = "woodlands") {
   return { cls: "is-dry", text: "No rain", tooltip: defaultTooltip, noteText: "" };
 }
 
-function computeDirectionTrends(locKey, currentJb, currentSg, currentTs) {
-  const snaps = window.__checkpointHistorySnapshots;
-  if (!Array.isArray(snaps) || !snaps.length || !Number.isSafeInteger(currentJb) || !Number.isSafeInteger(currentSg)) {
-    return { jb: null, sg: null };
-  }
-  const jbKey = `${locKey}_to_jb`;
-  const sgKey = `${locKey}_to_sg`;
-  const refMs = Date.parse(currentTs || snaps[snaps.length - 1]?.timestamp_sgt || "");
-  if (!Number.isFinite(refMs)) return { jb: null, sg: null };
-  let prev = null;
-  for (let i = snaps.length - 1; i >= 0; i--) {
-    const s = snaps[i];
-    const ms = Date.parse(s?.timestamp_sgt || "");
-    if (!Number.isFinite(ms)) continue;
-    const ageMin = (refMs - ms) / 60000;
-    if (ageMin < 5) continue;
-    if (ageMin > 90) break;
-    if (typeof s[jbKey] === "number" && typeof s[sgKey] === "number") {
-      prev = s;
-      break;
-    }
-  }
-  if (!prev) return { jb: null, sg: null };
-  const make = (nowVal, oldVal) => {
-    const diff = Math.round(nowVal - oldVal);
-    if (diff >= 10) return { dir: "up", symbol: "↑", label: "Building", diff };
-    if (diff <= -10) return { dir: "down", symbol: "↓", label: "Easing", diff };
-    return { dir: "flat", symbol: "→", label: "Steady", diff };
-  };
-  return { jb: make(currentJb, prev[jbKey]), sg: make(currentSg, prev[sgKey]) };
-}
-
-function trendBadgeHtml(trend) {
-  if (!trend) return "";
-  const sign = trend.diff > 0 ? `+${trend.diff}` : String(trend.diff);
-  const title = escapeHtml(`${trend.label} vs earlier (${sign})`);
-  return `<span class="ai-trend is-${trend.dir}" title="${title}" aria-label="${title}">${trend.symbol}</span>`;
-}
-
 function panelEtaPillHtml(routesMap, locKey, maxAgeMin, titleText, dataAttr) {
   if (!routesMap) return "";
   const freshMin = item => {
@@ -2037,34 +2009,40 @@ function panelActionsHtml(locKey, loc = null) {
 function ensureCheckpointPanelExtras() {
   if (window.__panelExtrasLoaded || typeof fetch !== "function") return;
   window.__panelExtrasLoaded = true;
-  Promise.allSettled([
-    fetch("/data/checkpoint-history.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
-    fetch("/data/crossing-eta.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
-  ]).then(([histRes, etaRes]) => {
-    let changed = false;
-    if (histRes.status === "fulfilled" && Array.isArray(histRes.value?.snapshots)) {
-      window.__checkpointHistorySnapshots = histRes.value.snapshots;
-      changed = true;
-    }
-    if (etaRes.status === "fulfilled" && etaRes.value?.routes) {
-      window.__crossingEtaData = etaRes.value;
-      changed = true;
-    }
-    if (changed && checkpointTraffic) renderLegacyCheckpointPanels();
-  });
+  fetch("/data/crossing-eta.json", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      if (!data?.routes) return;
+      window.__crossingEtaData = data;
+      renderLegacyCheckpointPanels();
+    }).catch(() => {});
 }
 
-function simpleSummaryHtml(loc, title, trends = null, actionsHtml = "") {
+function simpleSummaryHtml(loc, title, actionsHtml = "") {
+  if (loc?.pending) {
+    return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong>${actionsHtml}</div>
+      <p class="ai-traffic-disclaimer">No matching AI scan yet. Check the latest camera photos.</p>`;
+  }
   const s = summarizeCheckpoint(loc);
   if (s.total === null) {
     return `<div class="ai-traffic-head"><div><strong>${escapeHtml(title)}</strong> <span class="ai-status-pill">Updating</span></div>${actionsHtml}</div>`;
   }
-  const stamp = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
+  const stamp = new Date(loc.oldest).toISOString();
   const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
   const pill = lv => (lv && lv !== "Unavailable" ? `<span class="ai-status-pill is-${lv.toLowerCase()}">${lv}</span>` : "");
-  const jbTrend = trendBadgeHtml(trends?.jb);
-  const sgTrend = trendBadgeHtml(trends?.sg);
+  // Trends describe occupied road area, not the speed of individual cars.
+  const trend = direction => {
+    const scans = loc.cameras.map(c => c.density?.[direction]).filter(Boolean);
+    if (!scans.length || scans.some(c => !Number.isFinite(c.change_pp))) return "";
+    const delta = scans.reduce((sum,c) => sum + c.change_pp, 0) / scans.length;
+    const dir = delta > 5 ? "up" : delta < -5 ? "down" : "flat";
+    const label = {up:"More road occupied", down:"Less road occupied", flat:"Similar road occupancy"}[dir];
+    const symbol = {up:"↑", down:"↓", flat:"→"}[dir];
+    return `<span class="ai-trend is-${dir}" title="${label} since previous scan" aria-label="${label} since previous scan">${symbol}</span>`;
+  };
+  const jbTrend = trend("towards_jb");
+  const sgTrend = trend("towards_sg");
   return `<div class="ai-traffic-head">
       <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span></div>
       ${actionsHtml}
@@ -2084,20 +2062,13 @@ function renderTravelAdvisor() {
   if (!w || !t) return;
   const ws = summarizeCheckpoint(w);
   const ts = summarizeCheckpoint(t);
-  let headline = "Live traffic estimate (Low / Medium / Heavy)";
-  let wClass = "";
-  let tClass = "";
-  if (ws.jb !== null && ts.jb !== null) {
-    if (ts.jb < ws.jb) {
-      headline = `Lighter to JB: Tuas (${roughCount(ts.jb)} vs ${roughCount(ws.jb)})`;
-      tClass = " is-recommended";
-    } else if (ws.jb < ts.jb) {
-      headline = `Lighter to JB: Woodlands (${roughCount(ws.jb)} vs ${roughCount(ts.jb)})`;
-      wClass = " is-recommended";
-    } else {
-      headline = `Similar traffic to JB (${roughCount(ws.jb)} each)`;
-    }
-  }
+  const rank = {Low:0, Medium:1, Heavy:2};
+  const times = [...w.cameras, ...t.cameras].map(c => Date.parse(c.timestamp));
+  const comparable = times.length === 4 && Math.max(...times) - Math.min(...times) <= 60000;
+  const wClass = comparable && rank[ws.jbLevel] < rank[ts.jbLevel] ? " is-recommended" : "";
+  const tClass = comparable && rank[ts.jbLevel] < rank[ws.jbLevel] ? " is-recommended" : "";
+  const headline = wClass ? "Lower visible density to JB at Woodlands" :
+    tClass ? "Lower visible density to JB at Tuas" : "Compare camera views towards JB";
   const prevWWeather = advisor.querySelector('[data-advisor-weather="woodlands"]')?.textContent || "2hr outlook: partly cloudy · North PSI Good";
   const prevTWeather = advisor.querySelector('[data-advisor-weather="tuas"]')?.textContent || "2hr outlook: partly cloudy · West PSI Good";
   advisor.innerHTML = `<div class="ai-traffic-head">
@@ -2118,7 +2089,7 @@ function renderTravelAdvisor() {
         <a class="detail-link" href="/tuas-checkpoint.html">All Tuas cameras →</a>
       </div>
     </div>
-    <p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>`;
+    <p class="ai-traffic-disclaimer">Ratings reflect visible road density. Counts cover both cameras and do not measure waiting time.</p>`;
 }
 
 function initTravelAdvisorFreshness() {
@@ -2151,12 +2122,9 @@ function renderLegacyCheckpointPanels() {
     if (!loc) return;
     panel.hidden = false;
     const title = key === "woodlands" ? "Woodlands Checkpoint" : "Tuas Checkpoint";
-    const s = summarizeCheckpoint(loc);
-    const camTs = (loc?.cameras || []).find(c => c.timestamp)?.timestamp;
-    const trends = computeDirectionTrends(key, s.jb, s.sg, camTs);
-    panel.innerHTML = simpleSummaryHtml(loc, title, trends, panelActionsHtml(key, loc)) +
+    panel.innerHTML = simpleSummaryHtml(loc, title, panelActionsHtml(key, loc)) +
       panelWeatherNoteHtml(key) +
-      '<p class="ai-traffic-disclaimer">Rough estimate from public LTA cameras. Actual queues inside the checkpoint may differ.</p>';
+      '<p class="ai-traffic-disclaimer">Ratings reflect visible road density. Counts cover both cameras and do not measure waiting time.</p>';
   });
   if (!window.__etaModeBound && typeof document.addEventListener === "function") {
     window.__etaModeBound = true;
@@ -2183,11 +2151,16 @@ function renderCheckpointAi() {
 }
 
 function renderGlance() {
+  document.querySelectorAll("[data-density]").forEach(node => {
+    const group = checkpointTraffic[node.dataset.density];
+    const level = summarizeCheckpoint(group).jbLevel;
+    node.textContent = level === "Unavailable" ? "Check cameras" : level + " · " + shortClockSgt(new Date(group.oldest).toISOString());
+  });
   if (!document.querySelector("[data-glance]")) return;
   const wSum = summarizeCheckpoint(checkpointTraffic?.woodlands);
   const tSum = summarizeCheckpoint(checkpointTraffic?.tuas);
   const fmtGlance = s => s.total !== null
-    ? `${s.level} (${s.jb !== null ? roughCount(s.jb) : roughCount(s.total)} JB)`
+    ? `${s.jbLevel} (${s.jb !== null ? roughCount(s.jb) : roughCount(s.total)} JB)`
     : "Check live";
   setGlance("woodlands", fmtGlance(wSum));
   setGlance("tuas", fmtGlance(tSum));
@@ -2237,6 +2210,19 @@ function renderQuickInfo() {
 }
 
 applyIcons();
+if (document.querySelector("[data-checkpoint-ai], [data-travel-advisor], [data-glance], [data-density], #checkpointResult")) {
+  syncTraffic();
+  const refreshVisible = () => {
+    syncTraffic();
+    if (!document.hidden && navigator.onLine !== false) {
+      if (hasElement("checkpointResult")) void refreshCheckpointData(false);
+      else void refreshCheckpointAi();
+    }
+  };
+  document.addEventListener("visibilitychange", refreshVisible);
+  window.addEventListener("pageshow", e => { if (e.persisted) refreshVisible(); });
+  setInterval(() => { if (!document.hidden) refreshVisible(); }, 60000);
+}
 initTravelAdvisorFreshness();
 loadData();
 

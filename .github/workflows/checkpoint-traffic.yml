@@ -55,6 +55,7 @@ jobs:
         run: |
           python -m unittest discover -s tests
           node tests/test-air-quality.cjs
+          node tests/test-checkpoint-density.cjs
 
       - name: Commit updated checkpoint AI data
         id: auto-commit
