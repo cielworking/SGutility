@@ -2,58 +2,58 @@
   "schema": 2,
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-21T14:16:22.335735+00:00",
+  "last_updated": "2026-12-21T14:31:17.144910+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-21T22:15:59+08:00",
+        "timestamp": "2026-12-21T22:29:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 144,
+        "total_vehicles": 130,
         "counts": {
-          "car": 133,
-          "motorcycle": 1,
-          "bus": 5,
-          "truck": 5
+          "car": 125,
+          "motorcycle": 3,
+          "bus": 1,
+          "truck": 1
         },
-        "towards_jb": 26,
+        "towards_jb": 23,
         "towards_jb_status": "Low",
-        "towards_sg": 118,
+        "towards_sg": 107,
         "towards_sg_status": "Heavy"
       },
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-21T22:15:59+08:00",
+        "timestamp": "2026-12-21T22:29:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 249,
+        "total_vehicles": 256,
         "counts": {
-          "car": 85,
-          "motorcycle": 161,
+          "car": 65,
+          "motorcycle": 187,
           "bus": 0,
-          "truck": 3
+          "truck": 4
         },
-        "towards_jb": 238,
+        "towards_jb": 233,
         "towards_jb_status": "Heavy",
-        "towards_sg": 11,
+        "towards_sg": 23,
         "towards_sg_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 393,
-    "weighted_load": 325.0,
+    "total_vehicles": 386,
+    "weighted_load": 297.0,
     "counts": {
-      "car": 218,
-      "motorcycle": 162,
-      "bus": 5,
-      "truck": 8
+      "car": 190,
+      "motorcycle": 190,
+      "bus": 1,
+      "truck": 5
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 264,
+    "towards_jb": 256,
     "towards_jb_status": "Heavy",
-    "towards_sg": 129,
+    "towards_sg": 130,
     "towards_sg_status": "Heavy",
     "status": "Heavy"
   },
@@ -62,50 +62,50 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-21T22:15:59+08:00",
+        "timestamp": "2026-12-21T22:29:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 64,
+        "total_vehicles": 18,
         "counts": {
-          "car": 34,
-          "motorcycle": 14,
-          "bus": 4,
-          "truck": 12
+          "car": 9,
+          "motorcycle": 5,
+          "bus": 1,
+          "truck": 3
         },
-        "towards_sg": 49,
-        "towards_sg_status": "Medium",
-        "towards_jb": 15,
+        "towards_sg": 9,
+        "towards_sg_status": "Low",
+        "towards_jb": 9,
         "towards_jb_status": "Low"
       },
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-21T22:15:59+08:00",
+        "timestamp": "2026-12-21T22:29:00+08:00",
         "count_quality": "available",
-        "total_vehicles": 64,
+        "total_vehicles": 62,
         "counts": {
-          "car": 63,
+          "car": 62,
           "motorcycle": 0,
           "bus": 0,
-          "truck": 1
+          "truck": 0
         },
-        "towards_jb": 64,
+        "towards_jb": 62,
         "towards_jb_status": "Medium"
       }
     ],
     "schema": 2,
-    "total_vehicles": 128,
-    "weighted_load": 138.0,
+    "total_vehicles": 80,
+    "weighted_load": 81.5,
     "counts": {
-      "car": 97,
-      "motorcycle": 14,
-      "bus": 4,
-      "truck": 13
+      "car": 71,
+      "motorcycle": 5,
+      "bus": 1,
+      "truck": 3
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 79,
-    "towards_jb_status": "Heavy",
-    "towards_sg": 49,
-    "towards_sg_status": "Medium",
-    "status": "Heavy"
+    "towards_jb": 71,
+    "towards_jb_status": "Medium",
+    "towards_sg": 9,
+    "towards_sg_status": "Low",
+    "status": "Medium"
   }
 }
