@@ -103,6 +103,9 @@ let trafficFeeds = [];
 function matchingScan(key, feeds, photos, now) {
   const ids = approachIds[key];
   const candidates = [];
+  let previous = null;
+  const timestamps = ids.map(id => photos.get(id));
+  const photoTime = timestamps.every(Number.isFinite) ? Math.min(...timestamps) : null;
   for (const feed of feeds) {
     const group = feed?.[key];
     if (feed?.schema !== 2 || !Array.isArray(group?.cameras)) continue;
@@ -112,12 +115,16 @@ function matchingScan(key, feeds, photos, now) {
           (Number.isSafeInteger(c[d]) && c[d] >= 0 && ["Low","Medium","Heavy"].includes(c.density[d]?.level))))) continue;
     const times = rows.map(c => /(?:Z|[+-]\d{2}:\d{2})$/.test(c.timestamp) ? Date.parse(c.timestamp) : NaN);
     const oldest = Math.min(...times);
-    if (!(oldest > now - scanLifetime && Math.max(...times) <= now && Math.max(...times) - oldest <= 60000)) continue;
-    if (rows.some((c,i) => photos.has(c.camera_id) && photos.get(c.camera_id) !== times[i])) continue;
+    if (!(oldest > now - 30 * 60000 && Math.max(...times) <= now && Math.max(...times) - oldest <= 60000)) continue;
     if (["towards_jb","towards_sg"].some(d => group[d] !== rows.reduce((n,c) => n + (c[d] ?? 0), 0))) continue;
-    candidates.push({...group, cameras:rows, oldest});
+    const scan = {...group, cameras:rows, oldest};
+    if (oldest <= now - scanLifetime || rows.some((c,i) => photos.has(c.camera_id) && photos.get(c.camera_id) !== times[i])) {
+      if (!previous || oldest > previous.oldest) previous = scan;
+      continue;
+    }
+    candidates.push(scan);
   }
-  return candidates.sort((a,b) => b.oldest - a.oldest)[0] || {cameras:[], pending:true};
+  return candidates.sort((a,b) => b.oldest - a.oldest)[0] || {cameras:[], pending:true, previous, photoTime};
 }
 
 function syncTraffic() {
@@ -133,7 +140,8 @@ function syncTraffic() {
   checkpointTraffic = Object.fromEntries(Object.keys(approachIds).map(key =>
     [key, matchingScan(key, trafficFeeds, photos, now)]));
   clearTimeout(laneExpiry);
-  const expiry = Math.min(...Object.values(checkpointTraffic).filter(g => !g.pending).map(g => g.oldest + scanLifetime));
+  const expiry = Math.min(...Object.values(checkpointTraffic).map(g =>
+    g.pending ? (g.previous?.oldest ?? Infinity) + 1800000 : g.oldest + scanLifetime));
   if (Number.isFinite(expiry)) laneExpiry = setTimeout(syncTraffic, expiry - now + 1);
   renderCheckpointAi();
   renderGlance();
@@ -181,7 +189,16 @@ async function refreshCheckpointData(forceAi = false) {
           await fetch(url, options).then(r => r.ok ? r.json() : null);
         const cameras = payload?.items?.[0]?.cameras ?? [payload?.woodlands, payload?.tuas].flat();
         if (Array.isArray(cameras)) cameras.forEach(add);
-        if (frames.size === 6) break;
+        // The Worker can return all six cameras from an older upstream cache.
+        // Always compare the published images that accompanied model inference.
+        if (frames.size === 6 && url.startsWith("/api/")) {
+          const recent = [...frames.values()].every(c => Date.now() - Date.parse(c.timestamp) < 180000);
+          if (recent) {
+            const snapshot = await fetch("./data/checkpoints.json", options).then(r => r.ok ? r.json() : null);
+            [snapshot?.woodlands, snapshot?.tuas].flat().forEach(add);
+            break;
+          }
+        }
       } catch { /* Try the next source, keeping any usable frames. */ }
     }
     for (const key of Object.keys(ids)) (checkpointData[key] || []).forEach(add);
@@ -2020,8 +2037,19 @@ function ensureCheckpointPanelExtras() {
 
 function simpleSummaryHtml(loc, title, actionsHtml = "") {
   if (loc?.pending) {
+    const delayed = loc.photoTime && Date.now() - loc.photoTime >= scanLifetime;
+    const message = delayed
+      ? `Camera feed delayed. Oldest photo: ${escapeHtml(shortClockSgt(new Date(loc.photoTime).toISOString()))} SGT. Live rating paused.`
+      : "No matching AI scan yet. Checking for updates every minute.";
+    const last = loc.previous;
+    const earlier = last ? summarizeCheckpoint(last) : null;
+    const clock = last ? escapeHtml(shortClockSgt(new Date(last.oldest).toISOString())) : "";
+    const history = last ? `<details class="ai-last-scan">
+      <summary>Earlier scan · ${clock} SGT (not live)</summary>
+      <p>JB-bound: ${earlier.jbLevel} · Singapore-bound: ${earlier.sgLevel}</p>
+    </details>` : "";
     return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong>${actionsHtml}</div>
-      <p class="ai-traffic-disclaimer">No matching AI scan yet. Check the latest camera photos.</p>`;
+      <p class="ai-traffic-disclaimer">${message}</p>${history}`;
   }
   const s = summarizeCheckpoint(loc);
   if (s.total === null) {

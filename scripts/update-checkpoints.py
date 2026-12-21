@@ -43,6 +43,26 @@ def merge(frames, camera):
     frames[cid] = dict(camera_id=cid, image=image, timestamp=stamp.isoformat(), latitude=lat, longitude=lon)
 
 
+def refresh_delayed_frames(frames, now):
+    # An otherwise successful upstream response can contain old snapshots.
+    cutoff = (now - timedelta(minutes=3)).isoformat()
+    if all(frames.get(cid, {}).get("timestamp", "") >= cutoff for cid in ("2701","2702","4703","4713")):
+        return
+    for url, params in (
+        (API_URL, {"date_time": now.strftime("%Y-%m-%dT%H:%M:%S")}),
+        ("https://sgalerts.com/api/checkpoint-ai/cameras", None),
+    ):
+        try:
+            response = requests.get(url, params=params, timeout=8, headers={"Cache-Control":"no-cache"})
+            response.raise_for_status()
+            for cam in response.json()["items"][0]["cameras"]:
+                merge(frames, cam)
+            if all(frames.get(cid, {}).get("timestamp", "") >= cutoff for cid in ("2701","2702","4703","4713")):
+                break
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
+            print(f"Fallback camera feed unavailable: {type(exc).__name__}")
+
+
 def main():
     frames = {}
     for url in (LTA_URL, API_URL):
@@ -62,6 +82,7 @@ def main():
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
             print(f"Camera feed failed: {url} ({type(exc).__name__})")
 
+    refresh_delayed_frames(frames, datetime.now(SGT))
     if OUTPUT_FILE.exists():
         previous = json.loads(OUTPUT_FILE.read_text(encoding="utf-8"))
         if not frames and (previous.get("woodlands") or previous.get("tuas")):

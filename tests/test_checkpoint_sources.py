@@ -43,3 +43,21 @@ class CameraTests(unittest.TestCase):
             html = ""
             updater.main()
             self.assertEqual(json.loads(updater.OUTPUT_FILE.read_text()), data)
+
+    def test_refresh_delayed_camera_set(self):
+        updater = load("update-checkpoints.py")
+        now = updater.datetime(2026,12,22,1,46,tzinfo=updater.SGT)
+        frames = {}
+        def camera(cid, minutes):
+            return dict(camera_id=cid, image="https://images.data.gov.sg/api/traffic-images/test.jpg",
+                        timestamp=(now-updater.timedelta(minutes=minutes)).isoformat())
+        updater.merge(frames,camera("2701",1))
+        updater.merge(frames,camera("2702",20))
+        payload = {"items":[{"cameras":[camera("2701",12),camera("2702",2),camera("4703",1),camera("4713",1)]}]}
+        with patch.object(updater.requests,"get") as get:
+            get.return_value.json.return_value=payload
+            updater.refresh_delayed_frames(frames,now)
+            updater.refresh_delayed_frames(frames,now)
+            self.assertEqual(get.call_count,1)
+            self.assertEqual(frames["2701"]["timestamp"],camera("2701",1)["timestamp"])
+            self.assertEqual(frames["2702"]["timestamp"],camera("2702",2)["timestamp"])

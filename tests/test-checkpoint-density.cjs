@@ -24,6 +24,9 @@ function sample(age) {
 const photos = new Map(ids.map(id=>[id,now]));
 const read = (...feeds) => match("woodlands",feeds,photos,now);
 assert(read(sample(840)).pending);
+assert.equal(read(sample(840)).previous.oldest, now - 840000);
+assert.equal(read(sample(1800)).previous, null);
+assert.equal(summary(read(sample(840))).total, null);
 assert(read(sample(1)).pending);
 assert(match("woodlands",[sample(600)],new Map(),now).pending);
 assert(match("woodlands",[sample(-5)],new Map(),now).pending);

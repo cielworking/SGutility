@@ -1282,6 +1282,14 @@ def update_history(traffic: dict) -> dict:
         "tuas_to_jb": traffic["tuas"]["towards_jb"],
         "tuas_to_sg": traffic["tuas"]["towards_sg"],
     }
+    # Keep a quarter-hour history even when inference runs more frequently.
+    if snapshots:
+        try:
+            prior = frame_time(snapshots[-1]["timestamp_sgt"])
+            if int(prior.timestamp() // 900) == int(now_sgt.timestamp() // 900):
+                snapshots.pop()
+        except (KeyError, ValueError, TypeError):
+            pass
     snapshots.append(snap)
     snapshots = snapshots[-MAX_HISTORY_ENTRIES:]
 
