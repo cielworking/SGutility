@@ -595,6 +595,64 @@ TUAS_4713_REF_ROAD = [
 ]
 
 
+# Far upper-right Singapore-bound carriageway on Camera 2701 (1920x1080 space),
+# where night-time headlight bloom causes D-FINE-M to miss densely packed distant cars.
+WOODLANDS_2701_FAR_SG = [
+    (1460, 480),
+    (1920, 270),
+    (1920, 415),
+    (1540, 610),
+]
+
+
+def estimate_2701_far_sg_queue(img) -> int:
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    W, H = img.size
+    if W < 320 or H < 200:
+        return 0
+    sx, sy = W / 1920.0, H / 1080.0
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in WOODLANDS_2701_FAR_SG], fill=255)
+    roi = np.asarray(m) > 0
+    if not np.any(roi):
+        return 0
+    g = np.asarray(img.convert("L"), dtype=np.float32)
+    mean_val = float(g[roi].mean())
+    b200 = float((g[roi] >= 200.0).mean())
+    if mean_val < 130.0 or b200 < 0.045:
+        return 0
+    return max(0, min(55, int(round((b200 - 0.025) * 600.0))))
+
+
+def estimate_4713_night_queue(img) -> int:
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    W, H = img.size
+    if W < 320 or H < 200:
+        return 0
+    sx, sy = W / 1920.0, H / 1080.0
+
+    def pmask(pts):
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in pts], fill=255)
+        return np.asarray(m) > 0
+
+    dk = pmask(TUAS_4713_VIADUCT_DECK)
+    rf = pmask(TUAS_4713_REF_ROAD)
+    if not np.any(dk) or not np.any(rf):
+        return 0
+    g = np.asarray(img.convert("L"), dtype=np.float32)
+    excess = float(g[dk].mean() - g[rf].mean())
+    b200 = float((g[dk] >= 200.0).mean())
+    ref_b200 = float((g[rf] >= 200.0).mean())
+    if excess < 30.0 or (b200 - ref_b200) < 0.020:
+        return 0
+    return max(0, min(90, int(round(30.0 + (b200 - 0.020) * 1000.0))))
+
+
 def estimate_4713_bike_lane_count(img) -> int:
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter
@@ -1060,7 +1118,7 @@ def analyze_camera(sess, cam, save_samples_dir):
         counts[VEHICLE_CLASSES[cls]] += 1
 
     dir_counts = {d: sum(1 for fd, _, _, _ in found if fd == d) for d in lanes}
-    extra_viaduct_bikes = 0
+    extra_est = 0
     if cid == "2702" and "towards_jb" in dir_counts:
         viaduct_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2702_BIKE_VIADUCT]
         existing_viaduct = sum(
@@ -1073,13 +1131,34 @@ def analyze_camera(sess, cam, save_samples_dir):
         if extra_viaduct_bikes > 0:
             counts["motorcycle"] += extra_viaduct_bikes
             dir_counts["towards_jb"] += extra_viaduct_bikes
+            extra_est += extra_viaduct_bikes
+    elif night and cid == "2701" and "towards_sg" in dir_counts:
+        far_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2701_FAR_SG]
+        existing_far = sum(
+            1 for fd, box, _, _ in found
+            if fd == "towards_sg"
+            and point_in_polygon((box[0] + box[2]) / 5.0, (box[1] + box[3]) / 5.0, far_poly)
+        )
+        far_est = estimate_2701_far_sg_queue(img)
+        extra_far = max(0, far_est - existing_far)
+        if extra_far > 0:
+            counts["car"] += extra_far
+            dir_counts["towards_sg"] += extra_far
+            extra_est += extra_far
+    elif night and cid == "4713" and "towards_jb" in dir_counts:
+        viaduct_est = estimate_4713_night_queue(img)
+        extra_jb = max(0, viaduct_est - dir_counts["towards_jb"])
+        if extra_jb > 0:
+            counts["car"] += extra_jb
+            dir_counts["towards_jb"] += extra_jb
+            extra_est += extra_jb
     statuses = {d: traffic_level(dir_counts[d], 35, 75) for d in lanes}
     result = dict(
         camera_id=cid,
         label=LABELS[cid],
         timestamp=stamp,
         count_quality="available",
-        total_vehicles=len(found) + extra_viaduct_bikes,
+        total_vehicles=len(found) + extra_est,
         counts=counts,
     )
     for d in lanes:
