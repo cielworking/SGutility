@@ -99,6 +99,13 @@ class CheckpointAccuracyGuardsTests(unittest.TestCase):
         self.assertGreaterEqual(profile["adjacent_sections"], 3)
         self.assertEqual(profile["level"], "Heavy")
 
+    def test_2702_car_lane_mask_excludes_full_bike_viaduct(self):
+        img = Image.new("RGB", (1920, 1080), (110, 110, 115))
+        _, mask, _, _ = self.mod.lane_pixels(img, "2702", "towards_jb", False)
+        # Midpoint inside WOODLANDS_2702_BIKE_VIADUCT (scaled 1920x1080 -> 768x432)
+        self.assertFalse(bool(mask[260, 600]))
+        self.assertFalse(bool(mask[320, 680]))
+
 
 if __name__ == "__main__":
     unittest.main()

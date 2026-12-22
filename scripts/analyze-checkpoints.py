@@ -746,6 +746,9 @@ def lane_pixels(img, cid, direction, night):
         draw.rectangle(rect, fill=0)
     if cid == "2702" and direction == "towards_jb":
         draw.polygon(BKE_BIKE_STRIP, fill=0)
+        # Exclude the full separate motorcycle viaduct from the car-lane denominator
+        # so packed BKE/Causeway car ramps are not diluted down to Low/Medium.
+        draw.polygon([(int(round(px / 2.5)), int(round(py / 2.5))) for px, py in WOODLANDS_2702_BIKE_VIADUCT], fill=0)
     if cid == "4713":
         draw.rectangle((0, 300, 767, 431), fill=0)  # separate bike strip
     if night:
