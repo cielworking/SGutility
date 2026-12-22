@@ -1237,6 +1237,7 @@ def analyze_camera(sess, cam, save_samples_dir):
 
     dir_counts = {d: sum(1 for fd, _, _, _ in found if fd == d) for d in lanes}
     extra_est = 0
+    extra_4713_bikes = 0
     if cid == "2702" and "towards_jb" in dir_counts:
         viaduct_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2702_BIKE_VIADUCT]
         existing_viaduct = sum(
@@ -1250,6 +1251,20 @@ def analyze_camera(sess, cam, save_samples_dir):
             counts["motorcycle"] += extra_viaduct_bikes
             dir_counts["towards_jb"] += extra_viaduct_bikes
             extra_est += extra_viaduct_bikes
+    elif cid == "4713" and "towards_jb" in dir_counts:
+        bike_poly = [(px / 2.5, py / 2.5) for px, py in TUAS_4713_BIKE_LANE]
+        existing_bike_lane = sum(
+            1 for fd, box, _, cls in found
+            if fd == "towards_jb"
+            and cls == 3
+            and point_in_polygon((box[0] + box[2]) / 5.0, (box[1] + box[3]) / 5.0, bike_poly)
+        )
+        bike_lane_est = min(180, estimate_4713_bike_lane_count(img))
+        extra_4713_bikes = max(0, bike_lane_est - existing_bike_lane)
+        if extra_4713_bikes > 0:
+            counts["motorcycle"] += extra_4713_bikes
+            dir_counts["towards_jb"] += extra_4713_bikes
+            extra_est += extra_4713_bikes
     # Keep projected bikes separate from the car-lane density calculation,
     # and apply contrast-verified night headlight-bloom recovery on 2701/4713.
     density = {d: queue_profile(img, cid, d, night,
@@ -1269,7 +1284,8 @@ def analyze_camera(sess, cam, save_samples_dir):
             extra_est += extra_far
     elif night and cid == "4713" and "towards_jb" in dir_counts:
         viaduct_est = estimate_4713_night_queue(img)
-        extra_jb = max(0, viaduct_est - dir_counts["towards_jb"])
+        car_jb_count = dir_counts["towards_jb"] - extra_4713_bikes
+        extra_jb = max(0, viaduct_est - car_jb_count)
         if extra_jb > 0:
             counts["car"] += extra_jb
             dir_counts["towards_jb"] += extra_jb

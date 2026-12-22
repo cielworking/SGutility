@@ -32,6 +32,7 @@ class CheckpointAccuracyGuardsTests(unittest.TestCase):
         for symbol in (
             "estimate_2702_bike_viaduct_count",
             "estimate_2701_far_sg_queue",
+            "estimate_4713_bike_lane_count",
             "estimate_4713_night_queue",
             "_is_4703_headlight_towards_sg",
         ):
@@ -60,6 +61,19 @@ class CheckpointAccuracyGuardsTests(unittest.TestCase):
         ImageDraw.Draw(sim).polygon(self.mod.TUAS_4713_VIADUCT_DECK, fill=(160, 160, 165))
         ImageDraw.Draw(sim).polygon(self.mod.TUAS_4713_VIADUCT_DECK[:3] + [(1600, 420)], fill=(235, 235, 240))
         self.assertGreaterEqual(self.mod.estimate_4713_night_queue(sim), 60)
+
+    def test_4713_bike_lane_guard(self):
+        for color in ((45, 45, 50), (120, 120, 120), (230, 230, 230)):
+            blank = Image.new("RGB", (1920, 1080), color)
+            self.assertEqual(self.mod.estimate_4713_bike_lane_count(blank), 0)
+
+        sim = Image.new("RGB", (1920, 1080), (110, 110, 115))
+        dr = ImageDraw.Draw(sim)
+        for y in range(320, 620, 8):
+            for x in range(1430, 1850, 8):
+                val = 235 if ((x + y) // 8) % 2 == 0 else 45
+                dr.rectangle([x, y, x + 5, y + 5], fill=(val, val, val))
+        self.assertGreater(self.mod.estimate_4713_bike_lane_count(sim), 0)
 
     def test_4703_headlight_vs_taillight_direction(self):
         hl = np.full((60, 80, 3), 80, dtype=np.float32)
