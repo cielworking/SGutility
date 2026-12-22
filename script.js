@@ -112,13 +112,21 @@ function matchingScan(key, feeds, photos, now) {
     if (feed?.schema !== 2 || !Array.isArray(group?.cameras)) continue;
     const rows = ids.map(id => group.cameras.find(c => c?.camera_id === id));
     for (const c of rows) {
-      if (c?.count_quality !== "available" || !c.density) continue;
+      if (!["available","preview"].includes(c?.count_quality)) continue;
       const stamp = Date.parse(c.timestamp);
       if (!(stamp <= now && stamp > now - scanLifetime) ||
           (photos.has(c.camera_id) && photos.get(c.camera_id) !== stamp)) continue;
+      if (c.count_quality === "preview") {
+        const n = c.detected_vehicles;
+        if (Number.isSafeInteger(n) && n >= 0 && stamp > (singles.get(c.camera_id)?.stamp ?? 0)) {
+          const reading = n ? "Approx. " + n + " vehicles detected" : "No reliable vehicle count";
+          singles.set(c.camera_id,{id:c.camera_id,stamp,levels:[reading + " · Low-resolution photo"]});
+        }
+        continue;
+      }
       const levels = [];
       for (const [d,label] of [["towards_jb","JB"],["towards_sg","SG"]]) {
-        const level = c.density[d]?.level;
+        const level = c.density?.[d]?.level;
         if (["Low","Medium","Heavy"].includes(level) && Number.isSafeInteger(c[d]) && c[d] >= 0)
           levels.push(label + ": " + level);
       }
@@ -2053,16 +2061,16 @@ function ensureCheckpointPanelExtras() {
 function simpleSummaryHtml(loc, title, actionsHtml = "") {
   if (loc?.pending) {
     const partial = (loc.singles || []).map(c =>
-      `<p><strong>Camera ${c.id} only · ${escapeHtml(shortClockSgt(new Date(c.stamp).toISOString()))} SGT</strong><br>${c.levels.join(" · ")}</p>`
+      `<p><strong>Camera ${c.id}${loc.singles.length === 1 ? " only" : ""} · ${escapeHtml(shortClockSgt(new Date(c.stamp).toISOString()))} SGT</strong><br>${c.levels.join(" · ")}</p>`
     ).join("");
     const delayed = loc.photoTime && Date.now() - loc.photoTime >= scanLifetime;
-    const message = partial ? "Partial coverage. No combined checkpoint rating." : delayed
+    const message = partial ? "Camera readings only. No combined checkpoint rating." : delayed
       ? `Camera feed delayed. Oldest photo: ${escapeHtml(shortClockSgt(new Date(loc.photoTime).toISOString()))} SGT. Live rating paused.`
       : "No matching AI scan yet. Checking for updates every minute.";
     const last = loc.previous;
     const earlier = last ? summarizeCheckpoint(last) : null;
     const clock = last ? escapeHtml(shortClockSgt(new Date(last.oldest).toISOString())) : "";
-    const history = last ? `<details class="ai-last-scan">
+    const history = last ? `<details class="ai-last-scan"${delayed && !partial && last.oldest === loc.photoTime ? " open" : ""} >
       <summary>Earlier scan · ${clock} SGT (not live)</summary>
       <p>JB-bound: ${earlier.jbLevel} · Singapore-bound: ${earlier.sgLevel}</p>
     </details>` : "";

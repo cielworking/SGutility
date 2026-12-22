@@ -37,8 +37,14 @@ def merge(frames, camera):
         stamp = stamp.astimezone(SGT)
     except (TypeError, ValueError, OverflowError):
         return
-    if cid in frames and stamp.isoformat() <= frames[cid]["timestamp"]:
-        return
+    if cid in frames:
+        current = frames[cid]
+        if stamp.isoformat() < current["timestamp"]:
+            return
+        if stamp.isoformat() == current["timestamp"] and not (
+            image.startswith("https://images.data.gov.sg/") and current["image"].startswith("https://datamall.lta.gov.sg/")
+        ):
+            return
     lat, lon = LOCATIONS[cid]
     frames[cid] = dict(camera_id=cid, image=image, timestamp=stamp.isoformat(), latitude=lat, longitude=lon)
 
@@ -50,7 +56,7 @@ def refresh_delayed_frames(frames, now):
         return
     for url, params in (
         (API_URL, {"date_time": now.strftime("%Y-%m-%dT%H:%M:%S")}),
-        ("https://sgalerts.com/api/checkpoint-ai/cameras", None),
+        (API_URL, {"date_time": (now - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S")}),
     ):
         try:
             response = requests.get(url, params=params, timeout=8, headers={"Cache-Control":"no-cache"})

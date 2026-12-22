@@ -44,6 +44,27 @@ class DensityTests(unittest.TestCase):
         for size in ((640,480), (120,80), (360,640)):
             self.assertIsNone(ai.normalize_camera_frame(Image.new("RGB",size)))
 
+    def test_cif_only_for_lta(self):
+        frame = Image.new("RGB", (352,288))
+        self.assertIsNone(ai.normalize_camera_frame(frame))
+        self.assertEqual(ai.normalize_camera_frame(frame,lta=True).size,(1920,1080))
+        self.assertIsNone(ai.normalize_camera_frame(Image.new("RGB",(640,480)),lta=True))
+
+    def test_cif_preview_suppresses_combined_rating(self):
+        import io
+        from unittest.mock import Mock, patch
+        data = io.BytesIO()
+        Image.new("RGB",(352,288)).save(data,format="JPEG")
+        cam = dict(camera_id="2701",timestamp=datetime.now(timezone.utc).isoformat(),
+                   image="https://datamall.lta.gov.sg/trafficsmart/images/test.jpg")
+        with patch.object(ai.requests,"get",return_value=Mock(content=data.getvalue())), patch.object(
+                ai,"detect_vehicles",return_value=([],[],[])):
+            result = ai.analyze_checkpoint_group(None,[cam])
+        self.assertEqual(result["cameras"][0]["count_quality"],"preview")
+        self.assertEqual(result["cameras"][0]["detected_vehicles"],0)
+        self.assertIsNone(result["total_vehicles"])
+        self.assertEqual(result["status"],"Unavailable")
+
     def test_uniform_glare_is_not_a_queue(self):
         image = Image.new("RGB", (1920,1080), "white")
         for cid in ai.LANES:

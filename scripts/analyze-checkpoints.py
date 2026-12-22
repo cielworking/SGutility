@@ -1093,10 +1093,14 @@ def compare_scans(current, previous):
                 profile["interval_seconds"] = round(gap)
 
 
-def normalize_camera_frame(img):
+def normalize_camera_frame(img, *, lta=False):
     """Map equivalent wide frames onto the detector's 1920x1080 lane masks."""
     from PIL import Image
     width, height = img.size
+    # OneMotoring also serves CIF thumbnails. Only use these as per-camera
+    # previews. They cannot establish lane density for a route comparison.
+    if lta and img.size == (352, 288):
+        return img.convert("RGB").resize((1920, 1080), Image.Resampling.BILINEAR)
     if not (320 <= width <= 4096 and 175 <= height <= 2304 and abs((width / height) / (16 / 9) - 1) <= .04):
         return None
     rgb = img.convert("RGB")
@@ -1121,7 +1125,8 @@ def analyze_camera(sess, cam, save_samples_dir):
         response.raise_for_status()
         img = Image.open(io.BytesIO(response.content))
         print(f"Camera {cid} input {img.width}x{img.height} at {stamp}")
-        img = normalize_camera_frame(img)
+        source_size = img.size
+        img = normalize_camera_frame(img, lta=url.startswith("https://datamall.lta.gov.sg/"))
         if img is None:
             return unavailable("framing")
     except (requests.RequestException, OSError, Image.DecompressionBombError):
@@ -1157,6 +1162,9 @@ def analyze_camera(sess, cam, save_samples_dir):
             d = "towards_sg"
         found.append((d, box, float(score), int(cls)))
 
+    if source_size == (352, 288):
+        return dict(unavailable("preview"), source_size=list(source_size), detected_vehicles=len(found))
+
     if night and cid == "4703" and detect_onnx_format(sess) == "yolox":
         found = bridge_night(img, found, rider_crops(sess, img))
 
@@ -1184,11 +1192,15 @@ def analyze_camera(sess, cam, save_samples_dir):
     density = {d: queue_profile(img, cid, d, night,
                  [box for fd, box, _, cls in found if fd == d and cls != 3]) for d in lanes}
     statuses = {d: density[d]["level"] for d in lanes}
+    if "Unavailable" in statuses.values():
+        return unavailable("glare")
     result = dict(
         camera_id=cid,
         label=LABELS[cid],
         timestamp=stamp,
         count_quality="available",
+        source_size=list(source_size),
+        detected_vehicles=len(found),
         total_vehicles=len(found) + extra_est,
         density=density,
         counts=counts,
@@ -1202,7 +1214,7 @@ def analyze_camera(sess, cam, save_samples_dir):
 def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     rows = [analyze_camera(sess, cam, save_samples_dir) for cam in cameras if cam.get("camera_id") in LANES]
     ok_rows = [c for c in rows if isinstance(c.get("counts"), dict)]
-    if not ok_rows:
+    if not ok_rows or any(c.get("count_quality") == "preview" for c in rows):
         return dict(
             cameras=rows, schema=2, status="Unavailable", total_vehicles=None,
             weighted_load=None, counts=None, towards_jb=None, towards_sg=None,
