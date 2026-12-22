@@ -5,6 +5,7 @@ const script = fs.readFileSync("script.js", "utf8");
 const source = script.slice(script.indexOf("function outboundCountNotice("), script.indexOf("function renderGlance()"));
 const ctx = vm.createContext({
   Date,
+  scanLifetime: 10 * 60 * 1000,
   navigator: { onLine: true },
   clearTimeout: () => {},
   setTimeout: () => 1,
@@ -114,5 +115,15 @@ assert.doesNotMatch(ctx.panel.innerHTML, /Glare|Contraflow|Uncertain|Limited vie
 assert.match(ctx.advisor.innerHTML, /Lower visible density to JB at Tuas/);
 assert.match(ctx.advisor.innerHTML, /is-recommended/);
 assert.doesNotMatch(ctx.advisor.innerHTML, /Glare|Contraflow|Uncertain|Limited view|Queue likely/);
+
+// A visible last scan must never keep the recommendation from a matched pair.
+ctx.checkpointTraffic.woodlands = {
+  pending: true, cameras: [], singles: [], photoTime: Date.now(),
+  previous: ctx.checkpointTraffic.woodlands
+};
+vm.runInContext("renderCheckpointAi()", ctx);
+assert.match(ctx.panel.innerHTML, /Last AI scan 7:46 am SGT \(not live\)/);
+assert.doesNotMatch(ctx.panel.innerHTML, /Heavy bike queue|ai-trend|ai-dir-count/);
+assert.doesNotMatch(ctx.advisor.innerHTML, /is-recommended|Lower visible density/);
 
 console.log("Simple Low/Medium/Heavy checkpoint summary test passed.");

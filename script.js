@@ -98,7 +98,8 @@ let latestAiRefresh = 0;
 
 const approachIds = {woodlands: ["2701", "2702"], tuas: ["4703", "4713"]};
 const scanLifetime = 10 * 60 * 1000;
-let trafficFeeds = [];
+const scanHistoryLifetime = 30 * 60 * 1000;
+const trafficFeeds = [];
 
 function matchingScan(key, feeds, photos, now) {
   const ids = approachIds[key];
@@ -138,7 +139,7 @@ function matchingScan(key, feeds, photos, now) {
           (Number.isSafeInteger(c[d]) && c[d] >= 0 && ["Low","Medium","Heavy"].includes(c.density[d]?.level))))) continue;
     const times = rows.map(c => /(?:Z|[+-]\d{2}:\d{2})$/.test(c.timestamp) ? Date.parse(c.timestamp) : NaN);
     const oldest = Math.min(...times);
-    if (!(oldest > now - 30 * 60000 && Math.max(...times) <= now && Math.max(...times) - oldest <= 60000)) continue;
+    if (!(oldest > now - scanHistoryLifetime && Math.max(...times) <= now && Math.max(...times) - oldest <= 60000)) continue;
     if (["towards_jb","towards_sg"].some(d => group[d] !== rows.reduce((n,c) => n + (c[d] ?? 0), 0))) continue;
     const scan = {...group, cameras:rows, oldest};
     if (oldest <= now - scanLifetime || rows.some((c,i) => photos.has(c.camera_id) && photos.get(c.camera_id) !== times[i])) {
@@ -164,7 +165,7 @@ function syncTraffic() {
     [key, matchingScan(key, trafficFeeds, photos, now)]));
   clearTimeout(laneExpiry);
   const expiry = Math.min(...Object.values(checkpointTraffic).map(g =>
-    g.pending ? Math.min((g.previous?.oldest ?? Infinity) + 1800000, ...g.singles.map(c => c.stamp + scanLifetime)) : g.oldest + scanLifetime));
+    g.pending ? Math.min((g.previous?.oldest ?? Infinity) + scanHistoryLifetime, ...g.singles.map(c => c.stamp + scanLifetime)) : g.oldest + scanLifetime));
   if (Number.isFinite(expiry)) laneExpiry = setTimeout(syncTraffic, expiry - now + 1);
   renderCheckpointAi();
   renderGlance();
@@ -174,13 +175,21 @@ async function refreshCheckpointAi(force = false) {
   const requestId = ++latestAiRefresh;
   const options = {cache:"no-store"};
   if (typeof AbortSignal.timeout === "function") options.signal = AbortSignal.timeout(15000);
-  const responses = await Promise.allSettled([
-    fetch("/data/checkpoint-traffic.json", options).then(r => r.ok ? r.json() : null),
-    fetch("/api/checkpoint-ai" + (force ? "?refresh=1" : ""), options).then(r => r.ok ? r.json() : null),
-  ]);
-  if (requestId !== latestAiRefresh) return;
-  trafficFeeds = responses.map(r => r.value).filter(Boolean);
-  syncTraffic();
+  const urls = ["/data/checkpoint-traffic.json", "/api/checkpoint-ai" + (force ? "?refresh=1" : "")];
+  // Show each feed as it arrives. A failed refresh keeps its last response
+  // subject to the same frame checks and expiry timers in matchingScan.
+  await Promise.all(urls.map(async (url, index) => {
+    let feed;
+    try {
+      const response = await fetch(url, options);
+      if (!response.ok) return;
+      feed = await response.json();
+    } catch { return; }
+    if (requestId !== latestAiRefresh || feed?.schema !== 2) return;
+    trafficFeeds[index] = feed;
+    syncTraffic();
+  }));
+  if (requestId === latestAiRefresh && !trafficFeeds.length) syncTraffic();
 }
 
 async function refreshCheckpointData(forceAi = false) {
@@ -2059,30 +2068,33 @@ function ensureCheckpointPanelExtras() {
 }
 
 function simpleSummaryHtml(loc, title, actionsHtml = "") {
-  if (loc?.pending) {
+  // An earlier pair belongs only in this panel. Keep the pending group empty
+  // for the travel advisor, bike status and homepage comparisons.
+  const last = loc?.pending && !loc.singles?.length ? loc.previous : null;
+  const delayed = loc?.pending && loc.photoTime && Date.now() - loc.photoTime >= scanLifetime;
+  const delayNote = delayed
+    ? `Camera feed delayed. Oldest photo: ${escapeHtml(shortClockSgt(new Date(loc.photoTime).toISOString()))} SGT.`
+    : "";
+  if (loc?.pending && !last) {
     const partial = (loc.singles || []).map(c =>
       `<p><strong>Camera ${c.id}${loc.singles.length === 1 ? " only" : ""} · ${escapeHtml(shortClockSgt(new Date(c.stamp).toISOString()))} SGT</strong><br>${c.levels.join(" · ")}</p>`
     ).join("");
-    const delayed = loc.photoTime && Date.now() - loc.photoTime >= scanLifetime;
     const message = partial ? "Camera readings only. No combined checkpoint rating." : delayed
-      ? `Camera feed delayed. Oldest photo: ${escapeHtml(shortClockSgt(new Date(loc.photoTime).toISOString()))} SGT. Live rating paused.`
-      : "No matching AI scan yet. Checking for updates every minute.";
-    const last = loc.previous;
-    const earlier = last ? summarizeCheckpoint(last) : null;
-    const clock = last ? escapeHtml(shortClockSgt(new Date(last.oldest).toISOString())) : "";
-    const history = last ? `<details class="ai-last-scan"${delayed && !partial && last.oldest === loc.photoTime ? " open" : ""} >
-      <summary>Earlier scan · ${clock} SGT (not live)</summary>
-      <p>JB-bound: ${earlier.jbLevel} · Singapore-bound: ${earlier.sgLevel}</p>
-    </details>` : "";
+      ? delayNote + " Live rating paused."
+      : "Waiting for a recent AI scan. Checking every minute.";
     return `<div class="ai-traffic-head"><strong>${escapeHtml(title)}</strong>${actionsHtml}</div>
-      ${partial}<p class="ai-traffic-disclaimer">${message}</p>${history}`;
+      ${partial}<p class="ai-traffic-disclaimer">${message}</p>`;
   }
-  const s = summarizeCheckpoint(loc);
+  const reading = last || loc;
+  const s = summarizeCheckpoint(reading);
   if (s.total === null) {
     return `<div class="ai-traffic-head"><div><strong>${escapeHtml(title)}</strong> <span class="ai-status-pill">Updating</span></div>${actionsHtml}</div>`;
   }
-  const stamp = new Date(loc.oldest ?? Date.parse(loc.cameras[0].timestamp)).toISOString();
-  const clock = stamp ? `${shortClockSgt(stamp)} SGT` : "recently";
+  const stamp = new Date(reading.oldest ?? Date.parse(reading.cameras[0].timestamp)).toISOString();
+  const clock = `${shortClockSgt(stamp)} SGT`;
+  const scanLabel = last
+    ? `<div class="ai-traffic-time">Last AI scan ${escapeHtml(clock)} (not live)</div>`
+    : `<span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span>`;
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
   const pill = lv => (lv && lv !== "Unavailable" ? `<span class="ai-status-pill is-${lv.toLowerCase()}">${lv}</span>` : "");
   // Trends describe occupied road area, not the speed of individual cars.
@@ -2095,16 +2107,17 @@ function simpleSummaryHtml(loc, title, actionsHtml = "") {
     const symbol = {up:"↑", down:"↓", flat:"→"}[dir];
     return `<span class="ai-trend is-${dir}" title="${label} since previous scan" aria-label="${label} since previous scan">${symbol}</span>`;
   };
-  const jbTrend = trend("towards_jb");
-  const sgTrend = trend("towards_sg");
+  const details = (count, direction) => last ? "" :
+    `<span class="ai-dir-count">${fmt(count)}</span>${trend(direction)}`;
+  const note = delayNote || (last && loc.photoTime > last.oldest ? "The camera photos are newer than this scan." : "");
   return `<div class="ai-traffic-head">
-      <div><strong>${escapeHtml(title)}</strong> <span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span></div>
+      <div><strong>${escapeHtml(title)}</strong> ${scanLabel}</div>
       ${actionsHtml}
     </div>
     <div class="ai-traffic-stats ai-dir-stats">
-      <span class="ai-dir-item"><strong>Towards JB</strong> ${pill(s.jbLevel)} <span class="ai-dir-count">${fmt(s.jb)}</span>${jbTrend}</span>
-      <span class="ai-dir-item"><strong>Towards SG</strong> ${pill(s.sgLevel)} <span class="ai-dir-count">${fmt(s.sg)}</span>${sgTrend}</span>
-    </div>`;
+      <span class="ai-dir-item"><strong>Towards JB</strong> ${pill(s.jbLevel)} ${details(s.jb, "towards_jb")}</span>
+      <span class="ai-dir-item"><strong>Towards SG</strong> ${pill(s.sgLevel)} ${details(s.sg, "towards_sg")}</span>
+    </div>${note ? `<p class="ai-traffic-disclaimer">${note}</p>` : ""}`;
 }
 
 function renderTravelAdvisor() {
@@ -2178,7 +2191,7 @@ function renderLegacyCheckpointPanels() {
     const title = key === "woodlands" ? "Woodlands Checkpoint" : "Tuas Checkpoint";
     panel.innerHTML = simpleSummaryHtml(loc, title, panelActionsHtml(key, loc)) +
       panelWeatherNoteHtml(key) +
-      '<p class="ai-traffic-disclaimer">Ratings reflect visible road density, not waiting time.</p>';
+      `<p class="ai-traffic-disclaimer">Ratings show car lane density. ${loc.pending ? "Travel times are separate estimates." : "Vehicle counts include motorcycles."}</p>`;
   });
   if (!window.__etaModeBound && typeof document.addEventListener === "function") {
     window.__etaModeBound = true;
