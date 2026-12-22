@@ -604,6 +604,40 @@ WOODLANDS_2701_FAR_SG = [
     (1540, 610),
 ]
 
+# Camera 2702 (Woodlands BKE -> Towards JB) upper curve + lower 3-lane Causeway ramp (1920x1080 space).
+# At night, headlight bloom causes COCO detectors to miss dozens of packed cars here; comparing
+# bright headlight fraction (>= 200) against the adjacent dark road patch distinguishes real gridlock
+# (up ~0.14-0.18, lo ~0.07-0.09) from empty/blank frames (up ~0.026, lo ~0.016).
+WOODLANDS_2702_UPPER_CURVE = [(445, 0), (540, 0), (620, 260), (490, 260)]
+WOODLANDS_2702_LOWER_RAMP = [(1040, 680), (1180, 680), (1460, 1080), (1160, 1080)]
+WOODLANDS_2702_NIGHT_REF = [(740, 740), (960, 740), (1040, 1000), (800, 1000)]
+
+
+def has_2702_night_jb_jam(img) -> bool:
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    W, H = img.size
+    if W < 320 or H < 200:
+        return False
+    sx, sy = W / 1920.0, H / 1080.0
+
+    def b200(pts):
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in pts], fill=255)
+        roi = np.asarray(m) > 0
+        if not np.any(roi):
+            return 0.0
+        return float((g[roi] >= 200.0).mean())
+
+    g = np.asarray(img.convert("L"), dtype=np.float32)
+    up_b = b200(WOODLANDS_2702_UPPER_CURVE)
+    lo_b = b200(WOODLANDS_2702_LOWER_RAMP)
+    ref_b = b200(WOODLANDS_2702_NIGHT_REF)
+    if ref_b >= 0.04:
+        return False
+    return up_b >= 0.09 and lo_b >= 0.05 and (up_b - ref_b) >= 0.07 and (lo_b - ref_b) >= 0.035
+
 
 def estimate_2701_far_sg_queue(img) -> int:
     import numpy as np
@@ -1118,19 +1152,26 @@ def queue_profile(img, cid, direction, night, boxes):
     occupancy = np.histogram(axis[covered], bins)[0] / np.maximum(1, area)
     hits = np.histogram(centers, bins)[0]
     # A truck spanning several sections must not look like a line of cars.
-    run = longest = 0
-    for dense in (occupancy >= .30) & (hits > 0):
+    run = longest = run_25 = longest_25 = 0
+    for occ, hit in zip(occupancy, hits):
+        dense = occ >= .30 and hit > 0
+        dense_25 = occ >= .25 and hit > 0
         run = run + 1 if dense else 0
+        run_25 = run_25 + 1 if dense_25 else 0
         longest = max(longest, run)
+        longest_25 = max(longest_25, run_25)
     medium, heavy, short, long = QUEUE_LIMITS[cid]
     level = "Low"
     if len(centers) >= heavy and longest >= long:
         level = "Heavy"
-    elif cid == "2702" and direction == "towards_jb" and len(centers) >= 40 and longest >= short:
+    elif cid == "2702" and direction == "towards_jb" and len(centers) >= 40 and (longest >= short or longest_25 >= short):
         # 2702's towards_jb mask spans the separate motorcycle viaduct (excluded from car boxes),
-        # so 40+ cars filling 3+ contiguous ramp sections is already a heavy Causeway approach jam.
+        # so 40+ cars filling 3+ contiguous ramp sections (>=0.25) is already a heavy Causeway approach jam.
         level = "Heavy"
     elif len(centers) >= medium and longest >= short:
+        level = "Medium"
+    elif cid == "2702" and direction == "towards_jb" and len(centers) >= 24:
+        # Prevent a packed BKE/Causeway car ramp from collapsing to Low on a slight bin-edge dip.
         level = "Medium"
     # A washed-out view with little detector support cannot establish light traffic.
     if night and level == "Low" and (gray[mask] > 240).mean() > .15:
@@ -1272,6 +1313,8 @@ def analyze_camera(sess, cam, save_samples_dir):
     # and apply contrast-verified night headlight-bloom recovery on 2701/4713.
     density = {d: queue_profile(img, cid, d, night,
                  [box for fd, box, _, cls in found if fd == d and cls != 3]) for d in lanes}
+    if night and cid == "2702" and "towards_jb" in density and has_2702_night_jb_jam(img):
+        density["towards_jb"]["level"] = "Heavy"
     if night and cid == "2701" and "towards_sg" in dir_counts:
         far_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2701_FAR_SG]
         existing_far = sum(

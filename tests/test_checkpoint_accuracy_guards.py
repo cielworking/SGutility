@@ -31,6 +31,7 @@ class CheckpointAccuracyGuardsTests(unittest.TestCase):
     def test_all_four_camera_guards_remain_wired(self):
         for symbol in (
             "estimate_2702_bike_viaduct_count",
+            "has_2702_night_jb_jam",
             "estimate_2701_far_sg_queue",
             "estimate_4713_bike_lane_count",
             "estimate_4713_night_queue",
@@ -105,6 +106,17 @@ class CheckpointAccuracyGuardsTests(unittest.TestCase):
         # Midpoint inside WOODLANDS_2702_BIKE_VIADUCT (scaled 1920x1080 -> 768x432)
         self.assertFalse(bool(mask[260, 600]))
         self.assertFalse(bool(mask[320, 680]))
+
+    def test_2702_night_jb_jam_guard(self):
+        for color in ((45, 45, 50), (120, 120, 120), (245, 245, 245)):
+            blank = Image.new("RGB", (1920, 1080), color)
+            self.assertFalse(self.mod.has_2702_night_jb_jam(blank))
+
+        sim = Image.new("RGB", (1920, 1080), (95, 95, 100))
+        dr = ImageDraw.Draw(sim)
+        dr.polygon(self.mod.WOODLANDS_2702_UPPER_CURVE, fill=(225, 225, 230))
+        dr.polygon(self.mod.WOODLANDS_2702_LOWER_RAMP, fill=(225, 225, 230))
+        self.assertTrue(self.mod.has_2702_night_jb_jam(sim))
 
 
 if __name__ == "__main__":
