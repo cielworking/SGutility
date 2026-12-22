@@ -2,7 +2,7 @@
   "schema": 2,
   "model": "D-FINE-L ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-22T12:46:21.346983+00:00",
+  "last_updated": "2026-12-22T12:49:28.225822+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
@@ -30,9 +30,7 @@
               0.508,
               0.054,
               0.028
-            ],
-            "change_pp": 1.4,
-            "interval_seconds": 901
+            ]
           },
           "towards_sg": {
             "level": "Heavy",
@@ -46,9 +44,7 @@
               0.592,
               0.23,
               0.065
-            ],
-            "change_pp": -0.2,
-            "interval_seconds": 901
+            ]
           }
         },
         "counts": {
@@ -75,7 +71,7 @@
         "total_vehicles": 221,
         "density": {
           "towards_jb": {
-            "level": "Medium",
+            "level": "Heavy",
             "adjacent_sections": 2,
             "occupancy": [
               0.0,
@@ -86,9 +82,7 @@
               0.412,
               0.503,
               0.273
-            ],
-            "change_pp": -3.5,
-            "interval_seconds": 901
+            ]
           },
           "towards_sg": {
             "level": "Low",
@@ -102,9 +96,7 @@
               0.0,
               0.0,
               0.0
-            ],
-            "change_pp": -0.5,
-            "interval_seconds": 901
+            ]
           }
         },
         "counts": {
@@ -114,7 +106,7 @@
           "truck": 0
         },
         "towards_jb": 205,
-        "towards_jb_status": "Medium",
+        "towards_jb_status": "Heavy",
         "towards_sg": 16,
         "towards_sg_status": "Low"
       }
@@ -130,7 +122,7 @@
     },
     "towards_jb_count_reason": null,
     "towards_jb": 219,
-    "towards_jb_status": "Medium",
+    "towards_jb_status": "Heavy",
     "towards_sg": 127,
     "towards_sg_status": "Heavy",
     "status": "Heavy"
@@ -161,9 +153,7 @@
               0.359,
               0.336,
               0.379
-            ],
-            "change_pp": 30.6,
-            "interval_seconds": 901
+            ]
           },
           "towards_jb": {
             "level": "Low",
@@ -177,9 +167,7 @@
               0.25,
               0.154,
               0.093
-            ],
-            "change_pp": -2.0,
-            "interval_seconds": 901
+            ]
           }
         },
         "counts": {
@@ -217,9 +205,7 @@
               0.201,
               0.041,
               0.186
-            ],
-            "change_pp": -7.3,
-            "interval_seconds": 901
+            ]
           }
         },
         "counts": {
