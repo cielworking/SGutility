@@ -1,21 +1,8 @@
 {
   "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
-  "last_updated": "2026-12-22T08:31:46.077814+00:00",
+  "last_updated": "2026-12-22T08:46:36.262919+00:00",
   "snapshot_count": 2880,
   "snapshots": [
-    {
-      "timestamp_sgt": "2026-11-20T08:59:47.419139+08:00",
-      "woodlands_status": "Heavy",
-      "woodlands_vehicles": 71,
-      "woodlands_load": 96.5,
-      "woodlands_to_jb": 46,
-      "woodlands_to_sg": 25,
-      "tuas_status": "Heavy",
-      "tuas_vehicles": 93,
-      "tuas_load": 106.5,
-      "tuas_to_jb": 36,
-      "tuas_to_sg": 57
-    },
     {
       "timestamp_sgt": "2026-11-20T09:02:38.244776+08:00",
       "woodlands_status": "Heavy",
@@ -37442,16 +37429,22 @@
       "tuas_load": 144.0,
       "tuas_to_jb": 86,
       "tuas_to_sg": 53
+    },
+    {
+      "timestamp_sgt": "2026-12-22T16:46:48.927579+08:00",
+      "woodlands_status": "Heavy",
+      "woodlands_vehicles": 249,
+      "woodlands_load": 259.5,
+      "woodlands_to_jb": 129,
+      "woodlands_to_sg": 120,
+      "tuas_status": "Heavy",
+      "tuas_vehicles": 148,
+      "tuas_load": 139.0,
+      "tuas_to_jb": 98,
+      "tuas_to_sg": 50
     }
   ],
   "by_day_hour": [
-    {
-      "day": "Fri",
-      "hour": 8,
-      "samples": 18,
-      "woodlands_avg_load": 169.5,
-      "tuas_avg_load": 76.4
-    },
     {
       "day": "Fri",
       "hour": 9,
@@ -38105,6 +38098,13 @@
     },
     {
       "day": "Fri",
+      "hour": 8,
+      "samples": 17,
+      "woodlands_avg_load": 173.8,
+      "tuas_avg_load": 74.6
+    },
+    {
+      "day": "Fri",
       "hour": 10,
       "samples": 16,
       "woodlands_avg_load": 153.7,
@@ -38617,9 +38617,9 @@
     {
       "day": "Tue",
       "hour": 16,
-      "samples": 15,
-      "woodlands_avg_load": 220.8,
-      "tuas_avg_load": 105.1
+      "samples": 16,
+      "woodlands_avg_load": 223.2,
+      "tuas_avg_load": 107.4
     }
   ]
 }
