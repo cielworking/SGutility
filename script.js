@@ -139,7 +139,7 @@ function matchingScan(key, feeds, photos, now) {
           (Number.isSafeInteger(c[d]) && c[d] >= 0 && ["Low","Medium","Heavy"].includes(c.density[d]?.level))))) continue;
     const times = rows.map(c => /(?:Z|[+-]\d{2}:\d{2})$/.test(c.timestamp) ? Date.parse(c.timestamp) : NaN);
     const oldest = Math.min(...times);
-    if (!(oldest > now - scanHistoryLifetime && Math.max(...times) <= now && Math.max(...times) - oldest <= 60000)) continue;
+    if (!(oldest > now - scanHistoryLifetime && Math.max(...times) <= now && Math.max(...times) - oldest <= 180000)) continue;
     if (["towards_jb","towards_sg"].some(d => group[d] !== rows.reduce((n,c) => n + (c[d] ?? 0), 0))) continue;
     const scan = {...group, cameras:rows, oldest};
     if (oldest <= now - scanLifetime || rows.some((c,i) => photos.has(c.camera_id) && photos.get(c.camera_id) !== times[i])) {
@@ -1741,7 +1741,7 @@ function formatNextAiScan(isoStr, intervalMins = 15) {
 
 // Use the actual analyzed frames, not the time the JSON file was written.
 const MAX_ADVISOR_FRAME_AGE_MS = 10 * 60 * 1000;
-const MAX_ADVISOR_FRAME_SKEW_MS = 60000;
+const MAX_ADVISOR_FRAME_SKEW_MS = 180000;
 const ADVISOR_CAMERA_IDS = { woodlands: ["2701", "2702"], tuas: ["4703", "4713"] };
 let travelAdvisorExpiry;
 let travelAdvisorReconnecting = false;
@@ -2136,7 +2136,7 @@ function renderTravelAdvisor() {
   const ts = summarizeCheckpoint(t);
   const rank = {Low:0, Medium:1, Heavy:2};
   const times = [...w.cameras, ...t.cameras].map(c => Date.parse(c.timestamp));
-  const comparable = times.length === 4 && Math.max(...times) - Math.min(...times) <= 60000;
+  const comparable = times.length === 4 && Math.max(...times) - Math.min(...times) <= 180000;
   const wClass = comparable && rank[ws.jbLevel] < rank[ts.jbLevel] ? " is-recommended" : "";
   const tClass = comparable && rank[ts.jbLevel] < rank[ws.jbLevel] ? " is-recommended" : "";
   const headline = wClass ? "Lower visible density to JB at Woodlands" :

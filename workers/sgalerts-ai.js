@@ -49,7 +49,7 @@ function checkedGroup(group, ids, now) {
   const usable = cameras.filter(c => c.count_quality === "available" && (c.towards_jb !== null || c.towards_sg !== null));
   const result = { schema: 2, cameras, total_vehicles: null, counts: group?.counts ?? null, weighted_load: group?.weighted_load ?? null };
   const times = usable.map(c => Date.parse(c.timestamp));
-  if (usable.length !== ids.length || Math.max(...times) - Math.min(...times) > 60000 || usable.some(c => c.towards_jb_status === "Unavailable" ||
+  if (usable.length !== ids.length || Math.max(...times) - Math.min(...times) > 180000 || usable.some(c => c.towards_jb_status === "Unavailable" ||
       (c.camera_id !== "4713" && c.towards_sg_status === "Unavailable"))) {
     result.counts = result.weighted_load = null;
     result.status = "Unavailable";

@@ -39,6 +39,8 @@ assert.equal(worker(group,ids,now+600000).status,"Unavailable");
 fresh.woodlands.cameras[1].density.towards_jb.level = "Heavy";
 assert.equal(summary(read(fresh)).jbLevel,"Heavy");
 fresh.woodlands.cameras[1].timestamp = stamp(61);
+assert.equal(worker(fresh.woodlands,ids,now).towards_jb_status,"Heavy");
+fresh.woodlands.cameras[1].timestamp = stamp(181);
 assert(read(fresh).pending);
 assert.equal(worker(fresh.woodlands,ids,now).status,"Unavailable");
 fresh.woodlands.cameras.pop();
