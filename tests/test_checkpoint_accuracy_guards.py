@@ -115,8 +115,11 @@ class CheckpointAccuracyGuardsTests(unittest.TestCase):
         sim = Image.new("RGB", (1920, 1080), (95, 95, 100))
         dr = ImageDraw.Draw(sim)
         dr.polygon(self.mod.WOODLANDS_2702_UPPER_CURVE, fill=(225, 225, 230))
-        dr.polygon(self.mod.WOODLANDS_2702_LOWER_RAMP, fill=(225, 225, 230))
         self.assertTrue(self.mod.has_2702_night_jb_jam(sim))
+
+        washed = sim.copy()
+        ImageDraw.Draw(washed).polygon(self.mod.WOODLANDS_2702_WALL_REF, fill=(225, 225, 230))
+        self.assertFalse(self.mod.has_2702_night_jb_jam(washed))
 
 
 if __name__ == "__main__":

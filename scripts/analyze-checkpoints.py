@@ -604,13 +604,13 @@ WOODLANDS_2701_FAR_SG = [
     (1540, 610),
 ]
 
-# Camera 2702 (Woodlands BKE -> Towards JB) upper curve + lower 3-lane Causeway ramp (1920x1080 space).
-# At night, headlight bloom causes COCO detectors to miss dozens of packed cars here; comparing
-# bright headlight fraction (>= 200) against the adjacent dark road patch distinguishes real gridlock
-# (up ~0.14-0.18, lo ~0.07-0.09) from empty/blank frames (up ~0.026, lo ~0.016).
+# Camera 2702 (Woodlands BKE -> Towards JB) upper curve (1920x1080 space) compared against the
+# static concrete building wall on the upper-right (zero moving cars, buses, or traffic lights).
+# At night, headlight bloom causes COCO detectors to miss dozens of packed cars (and dark-roofed
+# buses can fill the lower ramp); comparing bright headlight fraction (>= 200) separates real
+# gridlock (diff ~0.14-0.20) from empty/blank frames (diff <= 0.026) with a 5x-8x margin.
 WOODLANDS_2702_UPPER_CURVE = [(445, 0), (540, 0), (620, 260), (490, 260)]
-WOODLANDS_2702_LOWER_RAMP = [(1040, 680), (1180, 680), (1460, 1080), (1160, 1080)]
-WOODLANDS_2702_NIGHT_REF = [(740, 740), (960, 740), (1040, 1000), (800, 1000)]
+WOODLANDS_2702_WALL_REF = [(1050, 150), (1580, 150), (1580, 320), (1050, 320)]
 
 
 def has_2702_night_jb_jam(img) -> bool:
@@ -632,11 +632,10 @@ def has_2702_night_jb_jam(img) -> bool:
 
     g = np.asarray(img.convert("L"), dtype=np.float32)
     up_b = b200(WOODLANDS_2702_UPPER_CURVE)
-    lo_b = b200(WOODLANDS_2702_LOWER_RAMP)
-    ref_b = b200(WOODLANDS_2702_NIGHT_REF)
-    if ref_b >= 0.04:
+    wall_b = b200(WOODLANDS_2702_WALL_REF)
+    if wall_b >= 0.04:
         return False
-    return up_b >= 0.09 and lo_b >= 0.05 and (up_b - ref_b) >= 0.07 and (lo_b - ref_b) >= 0.035
+    return up_b >= 0.09 and (up_b - wall_b) >= 0.07
 
 
 def estimate_2701_far_sg_queue(img) -> int:
