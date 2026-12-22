@@ -22,8 +22,8 @@ CHECKPOINTS_FILE = BASE_DIR / "data" / "checkpoints.json"
 TRAFFIC_FILE = BASE_DIR / "data" / "checkpoint-traffic.json"
 HISTORY_FILE = BASE_DIR / "data" / "checkpoint-history.json"
 CUSTOM_MODEL_PATH = BASE_DIR / ".cache" / "models" / "sgalerts_custom.onnx"
-MODEL_PATH = BASE_DIR / ".cache" / "models" / "dfine_m.onnx"
-MODEL_URL = "https://huggingface.co/onnx-community/dfine_m_coco-ONNX/resolve/main/onnx/model.onnx"
+MODEL_PATH = BASE_DIR / ".cache" / "models" / "dfine_l.onnx"
+MODEL_URL = "https://huggingface.co/onnx-community/dfine_l_coco-ONNX/resolve/main/onnx/model.onnx"
 LEGACY_MODEL_PATH = BASE_DIR / ".cache" / "models" / "yolox_m.onnx"
 
 SGT = timezone(timedelta(hours=8), name="SGT")
@@ -234,7 +234,7 @@ def ensure_model() -> Path:
         return CUSTOM_MODEL_PATH
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not MODEL_PATH.exists() or MODEL_PATH.stat().st_size < 50_000_000:
-        print(f"Downloading D-FINE-M ONNX (Apache-2.0) to {MODEL_PATH}...")
+        print(f"Downloading D-FINE-L ONNX (Apache-2.0) to {MODEL_PATH}...")
         req = urllib.request.Request(MODEL_URL, headers={"User-Agent": "sgalerts-ci/1.0"})
         with urllib.request.urlopen(req, timeout=180) as resp, MODEL_PATH.open("wb") as fp:
             while True:
@@ -593,6 +593,65 @@ TUAS_4713_REF_ROAD = [
     (720, 530),
     (280, 670),
 ]
+
+
+# Far upper-right Singapore-bound carriageway on Camera 2701 (1920x1080 space),
+# where night-time headlight bloom causes COCO detectors to miss densely packed distant cars.
+WOODLANDS_2701_FAR_SG = [
+    (1460, 480),
+    (1920, 270),
+    (1920, 415),
+    (1540, 610),
+]
+
+
+def estimate_2701_far_sg_queue(img) -> int:
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    W, H = img.size
+    if W < 320 or H < 200:
+        return 0
+    sx, sy = W / 1920.0, H / 1080.0
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in WOODLANDS_2701_FAR_SG], fill=255)
+    roi = np.asarray(m) > 0
+    if not np.any(roi):
+        return 0
+    g = np.asarray(img.convert("L"), dtype=np.float32)
+    mean_val = float(g[roi].mean())
+    b200 = float((g[roi] >= 200.0).mean())
+    if mean_val < 130.0 or b200 < 0.045:
+        return 0
+    return max(0, min(55, int(round((b200 - 0.025) * 600.0))))
+
+
+def estimate_4713_night_queue(img) -> int:
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    W, H = img.size
+    if W < 320 or H < 200:
+        return 0
+    sx, sy = W / 1920.0, H / 1080.0
+
+    def pmask(pts):
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).polygon([(int(round(x * sx)), int(round(y * sy))) for x, y in pts], fill=255)
+        return np.asarray(m) > 0
+
+    dk = pmask(TUAS_4713_VIADUCT_DECK)
+    rf = pmask(TUAS_4713_REF_ROAD)
+    if not np.any(dk) or not np.any(rf):
+        return 0
+    g = np.asarray(img.convert("L"), dtype=np.float32)
+    excess = float(g[dk].mean() - g[rf].mean())
+    b200 = float((g[dk] >= 200.0).mean())
+    ref_b200 = float((g[rf] >= 200.0).mean())
+    # Requires strong contrast against the adjacent dark AYE road (0 on blank/uniform frames).
+    if excess < 30.0 or (b200 - ref_b200) < 0.020:
+        return 0
+    return max(0, min(90, int(round(30.0 + (b200 - 0.020) * 1000.0))))
 
 
 def estimate_4713_bike_lane_count(img) -> int:
@@ -1064,6 +1123,10 @@ def queue_profile(img, cid, direction, night, boxes):
     level = "Low"
     if len(centers) >= heavy and longest >= long:
         level = "Heavy"
+    elif cid == "2702" and direction == "towards_jb" and len(centers) >= 40 and longest >= short:
+        # 2702's towards_jb mask spans the separate motorcycle viaduct (excluded from car boxes),
+        # so 40+ cars filling 3+ contiguous ramp sections is already a heavy Causeway approach jam.
+        level = "Heavy"
     elif len(centers) >= medium and longest >= short:
         level = "Medium"
     # A washed-out view with little detector support cannot establish light traffic.
@@ -1187,10 +1250,34 @@ def analyze_camera(sess, cam, save_samples_dir):
             counts["motorcycle"] += extra_viaduct_bikes
             dir_counts["towards_jb"] += extra_viaduct_bikes
             extra_est += extra_viaduct_bikes
-    # Headlight brightness alone cannot establish a vehicle count. Keep
-    # projected bikes separate from the car-lane density calculation.
+    # Keep projected bikes separate from the car-lane density calculation,
+    # and apply contrast-verified night headlight-bloom recovery on 2701/4713.
     density = {d: queue_profile(img, cid, d, night,
                  [box for fd, box, _, cls in found if fd == d and cls != 3]) for d in lanes}
+    if night and cid == "2701" and "towards_sg" in dir_counts:
+        far_poly = [(px / 2.5, py / 2.5) for px, py in WOODLANDS_2701_FAR_SG]
+        existing_far = sum(
+            1 for fd, box, _, _ in found
+            if fd == "towards_sg"
+            and point_in_polygon((box[0] + box[2]) / 5.0, (box[1] + box[3]) / 5.0, far_poly)
+        )
+        far_est = estimate_2701_far_sg_queue(img)
+        extra_far = max(0, far_est - existing_far)
+        if extra_far > 0:
+            counts["car"] += extra_far
+            dir_counts["towards_sg"] += extra_far
+            extra_est += extra_far
+    elif night and cid == "4713" and "towards_jb" in dir_counts:
+        viaduct_est = estimate_4713_night_queue(img)
+        extra_jb = max(0, viaduct_est - dir_counts["towards_jb"])
+        if extra_jb > 0:
+            counts["car"] += extra_jb
+            dir_counts["towards_jb"] += extra_jb
+            extra_est += extra_jb
+            if viaduct_est >= 60:
+                density["towards_jb"]["level"] = "Heavy"
+            elif viaduct_est >= 35 and density["towards_jb"]["level"] in ("Low", "Unavailable"):
+                density["towards_jb"]["level"] = "Medium"
     statuses = {d: density[d]["level"] for d in lanes}
     if "Unavailable" in statuses.values():
         return unavailable("glare")
@@ -1317,7 +1404,7 @@ def update_history(traffic: dict) -> dict:
     snapshots = snapshots[-MAX_HISTORY_ENTRIES:]
 
     history = {
-        "model": "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)",
+        "model": "D-FINE-L ONNX (Apache-2.0, road-zone tiled detection)",
         "last_updated": traffic["last_updated"],
         "snapshot_count": len(snapshots),
         "snapshots": snapshots,
@@ -1372,7 +1459,7 @@ def main() -> None:
     model_label = (
         f"Custom Distilled ONNX ({model_path.name})"
         if model_path.name != MODEL_PATH.name
-        else "D-FINE-M ONNX (Apache-2.0, road-zone tiled detection)"
+        else "D-FINE-L ONNX (Apache-2.0, road-zone tiled detection)"
     )
     traffic = {
         "schema": 2,
