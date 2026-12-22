@@ -710,8 +710,8 @@ def render_travel_briefing(checkpoints, traffic, weather):
 
     now_sgt = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
     holiday_windows = [
-        ("2027-01-03", 'ICA expects heavy traffic at Woodlands and Tuas from 20 Nov 2026 to 3 Jan 2027. During the Deepavali long weekend, some drivers leaving Singapore at peak times waited up to three hours. <a href="/guides/causeway-year-end-school-holidays.html">Holiday peaks →</a>'),
-        ("2027-02-15", 'New Year &amp; Chinese New Year 2027 (6–9 Feb 2027 long weekend): heavy outbound queues towards JB expected Thu/Fri before CNY and return surges Sun/Mon into Singapore. <a href="/guides/cny-2027-causeway-jb-traffic.html">CNY 2027 peaks →</a>'),
+        ("2027-01-04", 'ICA expects heavy traffic at Woodlands and Tuas over Christmas and New Year, 24 Dec 2026–4 Jan 2027. Check live conditions before leaving. <a href="/guides/causeway-year-end-school-holidays.html">Holiday peaks →</a>'),
+        ("2027-02-15", 'Chinese New Year: 6–7 Feb 2027; 8 Feb is a public holiday if Sunday is your rest day. Check official checkpoint advisories closer to the date. <a href="/guides/cny-2027-causeway-jb-traffic.html">CNY 2027 peaks →</a>'),
         ("2027-03-22", 'March school holidays &amp; Hari Raya Puasa (13–21 Mar 2027): expect heavy SG → JB queues on Friday 12 March and return congestion Sunday evenings. <a href="/guides/singapore-public-holidays-2027-long-weekends.html">2027 holiday calendar →</a>'),
         ("2027-05-03", 'Good Friday (26 Mar) &amp; Labour Day (1 May 2027) long weekends: cross before 6:30 am or after 10:30 pm on long-weekend Fridays to avoid peak Causeway queues. <a href="/guides/singapore-public-holidays-2027-long-weekends.html">Long weekends →</a>'),
         ("2027-06-28", 'Vesak Day &amp; June school holidays (29 May – 27 Jun 2027): family road trips peak Friday afternoons and Saturday mornings towards JB, returning Sunday evenings. <a href="/guides/singapore-public-holidays-2027-long-weekends.html">Holiday peaks →</a>'),
