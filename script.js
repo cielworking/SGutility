@@ -2090,11 +2090,16 @@ function simpleSummaryHtml(loc, title, actionsHtml = "") {
   if (s.total === null) {
     return `<div class="ai-traffic-head"><div><strong>${escapeHtml(title)}</strong> <span class="ai-status-pill">Updating</span></div>${actionsHtml}</div>`;
   }
-  const stamp = new Date(reading.oldest ?? Date.parse(reading.cameras[0].timestamp)).toISOString();
+  const stampMs = reading.oldest ?? Date.parse(reading.cameras[0].timestamp);
+  const stamp = new Date(stampMs).toISOString();
   const clock = `${shortClockSgt(stamp)} SGT`;
+  const nextBase = Math.max(stampMs, Date.now());
+  const nextMs = Math.ceil((nextBase + 1000) / 300000) * 300000;
+  const nextClock = shortClockSgt(new Date(nextMs).toISOString());
+  const nextTxt = nextClock ? ` · Next scan ~${escapeHtml(nextClock)} SGT` : "";
   const scanLabel = last
-    ? `<div class="ai-traffic-time">Last AI scan ${escapeHtml(clock)} (not live)</div>`
-    : `<span class="ai-traffic-time">· AI ${escapeHtml(clock)}</span>`;
+    ? `<div class="ai-traffic-time">Last AI scan ${escapeHtml(clock)} (not live)${nextTxt}</div>`
+    : `<span class="ai-traffic-time">· AI ${escapeHtml(clock)}${nextTxt}</span>`;
   const fmt = v => (Number.isSafeInteger(v) ? escapeHtml(roughCount(v)) : "—");
   const pill = lv => (lv && lv !== "Unavailable" ? `<span class="ai-status-pill is-${lv.toLowerCase()}">${lv}</span>` : "");
   // Trends describe occupied road area, not the speed of individual cars.

@@ -628,11 +628,24 @@ def simple_summary_html(loc, title, actions_html=""):
     sg_pill = f'<span class="ai-status-pill is-{sg_slug}">{s["sg_level"]}</span>' if s["sg_level"] != "Unavailable" else ""
     jb_trend = density_trend(loc, "towards_jb")
     sg_trend = density_trend(loc, "towards_sg")
-    stamp = short_clock_sgt(next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None))
+    raw_stamp = next((c.get("timestamp") for c in (loc.get("cameras") or []) if c.get("timestamp")), None)
+    stamp = short_clock_sgt(raw_stamp)
     clock = f"{stamp} SGT" if stamp != "recently" else "recently"
+    next_txt = ""
+    if raw_stamp:
+        try:
+            dt = datetime.fromisoformat(str(raw_stamp).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            next_ts = (int((dt.timestamp() + 1) // 300) + 1) * 300
+            next_clk = short_clock_sgt(datetime.fromtimestamp(next_ts, tz=timezone.utc).isoformat())
+            if next_clk != "recently":
+                next_txt = f" · Next scan ~{html.escape(next_clk)} SGT"
+        except ValueError:
+            pass
     return (
         f'<div class="ai-traffic-head">'
-        f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· AI {html.escape(clock)}</span></div>'
+        f'<div><strong>{html.escape(title)}</strong> <span class="ai-traffic-time">· AI {html.escape(clock)}{next_txt}</span></div>'
         f'{actions_html}'
         f'</div>'
         f'<div class="ai-traffic-stats ai-dir-stats">'
