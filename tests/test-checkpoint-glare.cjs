@@ -123,7 +123,9 @@ ctx.checkpointTraffic.woodlands = {
 };
 vm.runInContext("renderCheckpointAi()", ctx);
 assert.match(ctx.panel.innerHTML, /Last AI scan 7:46 am SGT \(not live\)/);
-assert.doesNotMatch(ctx.panel.innerHTML, /Heavy bike queue|ai-trend|ai-dir-count/);
+assert.doesNotMatch(ctx.panel.innerHTML, /Heavy bike queue|ai-trend/);
+assert.match(ctx.panel.innerHTML, /ai-dir-count">~60\+/);
+assert.match(ctx.panel.innerHTML, /ai-dir-count">~10\+/);
 assert.doesNotMatch(ctx.advisor.innerHTML, /is-recommended|Lower visible density/);
 
 console.log("Simple Low/Medium/Heavy checkpoint summary test passed.");

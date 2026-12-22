@@ -58,6 +58,7 @@ assert(read(legacy).pending);
 // Reproduce the 17:46 Woodlands scan after the camera photos move on.
 const panel = functions("script.js", "function simpleSummaryHtml", "function renderTravelAdvisor", "simpleSummaryHtml", {
   summarizeCheckpoint: summary, escapeHtml: String,
+  roughCount: functions("script.js", "function roughCount", "function laneCue", "roughCount"),
   shortClockSgt: functions("script.js", "function shortClockSgt", "function psiBandLabel", "shortClockSgt"),
   scanLifetime: 600000, Date: class extends Date { static now() { return now; } }
 });
@@ -66,10 +67,10 @@ earlier.woodlands.cameras[0].density.towards_sg.level = "Heavy";
 const pending = read(earlier);
 const html = panel(pending, "Woodlands");
 assert.match(html, /Last AI scan 5:46\s+pm SGT \(not live\)/);
-assert.match(html, /Towards JB<\/strong>.*is-low">Low/);
-assert.match(html, /Towards SG<\/strong>.*is-heavy">Heavy/);
+assert.match(html, /Towards JB<\/strong>.*is-low">Low.*ai-dir-count">~50\+/);
+assert.match(html, /Towards SG<\/strong>.*is-heavy">Heavy.*ai-dir-count">~40\+/);
 assert.match(html, /photos are newer/);
-assert.doesNotMatch(html, /<details|Waiting for|ai-trend|ai-dir-count/);
+assert.doesNotMatch(html, /<details|Waiting for|ai-trend/);
 assert.equal(summary(pending).total, null);
 const partial = match("woodlands", [earlier], new Map([["2701",now],["2702",now-300000]]), now);
 assert.match(panel(partial, "Woodlands"), /Camera 2702 only/);

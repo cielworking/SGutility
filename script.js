@@ -2107,8 +2107,8 @@ function simpleSummaryHtml(loc, title, actionsHtml = "") {
     const symbol = {up:"↑", down:"↓", flat:"→"}[dir];
     return `<span class="ai-trend is-${dir}" title="${label} since previous scan" aria-label="${label} since previous scan">${symbol}</span>`;
   };
-  const details = (count, direction) => last ? "" :
-    `<span class="ai-dir-count">${fmt(count)}</span>${trend(direction)}`;
+  const details = (count, direction) =>
+    `<span class="ai-dir-count">${fmt(count)}</span>${last ? "" : trend(direction)}`;
   const note = delayNote || (last && loc.photoTime > last.oldest ? "The camera photos are newer than this scan." : "");
   return `<div class="ai-traffic-head">
       <div><strong>${escapeHtml(title)}</strong> ${scanLabel}</div>
