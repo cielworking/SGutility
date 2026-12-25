@@ -2,136 +2,136 @@
   "schema": 2,
   "model": "D-FINE-L ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-25T21:46:29.884671+00:00",
+  "last_updated": "2026-12-25T21:57:22.006506+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-26T05:46:06+08:00",
+        "timestamp": "2026-12-26T05:56:27+08:00",
         "count_quality": "available",
         "source_size": [
           1920,
           1080
         ],
-        "detected_vehicles": 55,
-        "total_vehicles": 86,
+        "detected_vehicles": 36,
+        "total_vehicles": 63,
         "density": {
           "towards_jb": {
             "level": "Low",
-            "adjacent_sections": 2,
+            "adjacent_sections": 0,
             "occupancy": [
-              0.153,
-              0.585,
-              0.581,
+              0.013,
+              0.123,
+              0.002,
               0.0,
               0.0,
-              0.172,
               0.0,
-              0.202
+              0.0,
+              0.042
             ],
-            "change_pp": 18.0,
-            "interval_seconds": 900
+            "change_pp": -18.9,
+            "interval_seconds": 621
           },
           "towards_sg": {
             "level": "Low",
             "adjacent_sections": 2,
             "occupancy": [
-              0.759,
-              0.475,
-              0.297,
-              0.364,
-              0.297,
-              0.236,
-              0.126,
-              0.286
+              0.241,
+              0.339,
+              0.173,
+              0.427,
+              0.399,
+              0.281,
+              0.255,
+              0.137
             ],
-            "change_pp": 27.4,
-            "interval_seconds": 900
+            "change_pp": -7.3,
+            "interval_seconds": 621
           }
         },
         "counts": {
-          "car": 80,
+          "car": 56,
           "motorcycle": 0,
           "bus": 5,
-          "truck": 1
+          "truck": 2
         },
-        "towards_jb": 13,
+        "towards_jb": 4,
         "towards_jb_status": "Low",
-        "towards_sg": 73,
+        "towards_sg": 59,
         "towards_sg_status": "Low"
       },
       {
         "camera_id": "2702",
         "label": "Woodlands BKE",
-        "timestamp": "2026-12-26T05:46:06+08:00",
+        "timestamp": "2026-12-26T05:56:27+08:00",
         "count_quality": "available",
         "source_size": [
           1920,
           1080
         ],
-        "detected_vehicles": 12,
-        "total_vehicles": 12,
+        "detected_vehicles": 28,
+        "total_vehicles": 28,
         "density": {
           "towards_jb": {
             "level": "Low",
-            "adjacent_sections": 1,
+            "adjacent_sections": 2,
             "occupancy": [
               0.0,
-              0.0,
-              0.016,
-              0.0,
-              0.0,
-              0.0,
-              0.046,
-              0.401
+              0.524,
+              0.361,
+              0.054,
+              0.019,
+              0.196,
+              0.188,
+              0.596
             ],
-            "change_pp": -2.8,
-            "interval_seconds": 900
+            "change_pp": 18.4,
+            "interval_seconds": 621
           },
           "towards_sg": {
             "level": "Low",
             "adjacent_sections": 0,
             "occupancy": [
-              0.093,
-              0.005,
               0.0,
               0.0,
-              0.085,
               0.0,
-              0.205,
+              0.0,
+              0.082,
+              0.0,
+              0.0,
               0.0
             ],
-            "change_pp": 2.9,
-            "interval_seconds": 900
+            "change_pp": -3.8,
+            "interval_seconds": 621
           }
         },
         "counts": {
-          "car": 12,
+          "car": 28,
           "motorcycle": 0,
           "bus": 0,
           "truck": 0
         },
-        "towards_jb": 8,
+        "towards_jb": 27,
         "towards_jb_status": "Low",
-        "towards_sg": 4,
+        "towards_sg": 1,
         "towards_sg_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 98,
-    "weighted_load": 104.0,
+    "total_vehicles": 91,
+    "weighted_load": 98.0,
     "counts": {
-      "car": 92,
+      "car": 84,
       "motorcycle": 0,
       "bus": 5,
-      "truck": 1
+      "truck": 2
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 21,
+    "towards_jb": 31,
     "towards_jb_status": "Low",
-    "towards_sg": 77,
+    "towards_sg": 60,
     "towards_sg_status": "Low",
     "status": "Low"
   },
@@ -140,112 +140,112 @@
       {
         "camera_id": "4703",
         "label": "Second Link",
-        "timestamp": "2026-12-26T05:46:06+08:00",
+        "timestamp": "2026-12-26T05:56:27+08:00",
         "count_quality": "available",
         "source_size": [
           1920,
           1080
         ],
-        "detected_vehicles": 18,
-        "total_vehicles": 18,
+        "detected_vehicles": 14,
+        "total_vehicles": 14,
         "density": {
           "towards_sg": {
             "level": "Low",
             "adjacent_sections": 0,
             "occupancy": [
+              0.104,
+              0.003,
+              0.2,
               0.0,
-              0.169,
-              0.016,
               0.0,
-              0.053,
-              0.135,
-              0.257,
-              0.0
+              0.0,
+              0.045,
+              0.082
             ],
-            "change_pp": 2.0,
-            "interval_seconds": 900
+            "change_pp": -2.5,
+            "interval_seconds": 621
           },
           "towards_jb": {
             "level": "Low",
             "adjacent_sections": 0,
             "occupancy": [
-              0.04,
-              0.01,
-              0.06,
-              0.009,
               0.0,
+              0.036,
               0.0,
-              0.199,
-              0.0
+              0.018,
+              0.237,
+              0.221,
+              0.098,
+              0.103
             ],
-            "change_pp": 4.0,
-            "interval_seconds": 900
+            "change_pp": 4.9,
+            "interval_seconds": 621
           }
         },
         "counts": {
-          "car": 12,
-          "motorcycle": 6,
-          "bus": 0,
+          "car": 13,
+          "motorcycle": 0,
+          "bus": 1,
           "truck": 0
         },
-        "towards_sg": 13,
+        "towards_sg": 5,
         "towards_sg_status": "Low",
-        "towards_jb": 5,
+        "towards_jb": 9,
         "towards_jb_status": "Low"
       },
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-26T05:46:06+08:00",
+        "timestamp": "2026-12-26T05:56:27+08:00",
         "count_quality": "available",
         "source_size": [
           1920,
           1080
         ],
-        "detected_vehicles": 6,
-        "total_vehicles": 90,
+        "detected_vehicles": 3,
+        "total_vehicles": 3,
         "density": {
           "towards_jb": {
-            "level": "Heavy",
+            "level": "Low",
             "adjacent_sections": 0,
             "occupancy": [
               0.0,
               0.0,
               0.0,
-              0.0,
-              0.042,
+              0.017,
+              0.029,
               0.0,
               0.0,
               0.0
             ],
-            "change_pp": 0.5,
-            "interval_seconds": 900
+            "change_pp": 0.0,
+            "interval_seconds": 621
           }
         },
         "counts": {
-          "car": 90,
+          "car": 3,
           "motorcycle": 0,
           "bus": 0,
           "truck": 0
         },
-        "towards_jb": 90,
-        "towards_jb_status": "Heavy"
+        "towards_jb": 3,
+        "towards_jb_status": "Low"
       }
     ],
     "schema": 2,
-    "total_vehicles": 108,
-    "weighted_load": 105.0,
+    "total_vehicles": 17,
+    "weighted_load": 18.0,
     "counts": {
-      "car": 102,
-      "motorcycle": 6,
-      "bus": 0,
+      "car": 16,
+      "motorcycle": 0,
+      "bus": 1,
       "truck": 0
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 95,
-    "towards_jb_status": "Heavy",
-    "towards_sg": 13,
+    "towards_jb": 12,
+    "towards_jb_status": "Low",
+    "towards_sg": 5,
     "towards_sg_status": "Low",
-    "status": "Heavy"
+    "status": "Low"
   }
 }
