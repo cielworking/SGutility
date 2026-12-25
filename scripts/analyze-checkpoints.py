@@ -763,7 +763,7 @@ def has_4713_viaduct_glare(img, night=True) -> bool:
     return deck_bright >= 0.06 and (deck_bright - ref_bright) > 0.045
 
 
-COUNTABLE = ("Smooth", "Moderate", "Heavy")
+COUNTABLE = ("Low", "Medium", "Heavy", "Smooth", "Moderate")
 DIRECTIONS = ("towards_jb", "towards_sg")
 
 
@@ -1362,7 +1362,20 @@ def analyze_camera(sess, cam, save_samples_dir):
 def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     rows = [analyze_camera(sess, cam, save_samples_dir) for cam in cameras if cam.get("camera_id") in LANES]
     ok_rows = [c for c in rows if isinstance(c.get("counts"), dict)]
-    if not ok_rows or any(c.get("count_quality") == "preview" for c in rows):
+
+    def direction_level(direction):
+        relevant = [c for c in ok_rows if direction in LANES[c["camera_id"]]["lanes"]]
+        if not relevant or any(type(c.get(direction)) is not int or c[direction] < 0
+                               or c.get(direction + "_status") not in ("Low", "Medium", "Heavy")
+                               for c in relevant):
+            return "Unavailable"
+        return busiest_level(*(c[direction + "_status"] for c in relevant))
+
+    jb_status = direction_level("towards_jb")
+    sg_status = direction_level("towards_sg")
+    # 4713 only sees outbound traffic. If 4703 is missing, retain 4713's
+    # own reading without manufacturing a zero inbound count or a route total.
+    if "Unavailable" in (jb_status, sg_status) or any(c.get("count_quality") == "preview" for c in rows):
         return dict(
             cameras=rows, schema=2, status="Unavailable", total_vehicles=None,
             weighted_load=None, counts=None, towards_jb=None, towards_sg=None,
@@ -1374,12 +1387,6 @@ def analyze_checkpoint_group(sess, cameras, save_samples_dir=None):
     towards_sg = sum(int(c.get("towards_sg") or 0) for c in ok_rows if isinstance(c.get("towards_sg"), int))
     total = sum(counts.values())
     weighted = counts["car"] + .5 * counts["motorcycle"] + 2 * (counts["truck"] + counts["bus"])
-    def direction_level(direction):
-        levels = [row[direction + "_status"] for row in ok_rows if direction in LANES[row["camera_id"]]["lanes"]]
-        return "Unavailable" if "Unavailable" in levels else busiest_level(*levels)
-
-    jb_status = direction_level("towards_jb")
-    sg_status = direction_level("towards_sg")
     return dict(
         cameras=rows,
         schema=2,

@@ -31,6 +31,29 @@ class LaneTests(unittest.TestCase):
         self.assertIsNone(cam["counts"])
         self.assertIsNone(cam["total_vehicles"])
 
+    def test_density_labels_keep_real_counts_including_zero(self):
+        for level in ("Low", "Medium", "Heavy"):
+            with self.subTest(level=level):
+                cam = self.mod.camera_result("2701", None, {"towards_jb":level, "towards_sg":level},
+                                             [("towards_jb", 2)])
+                self.assertEqual(cam["towards_jb"], 1)
+                self.assertEqual(cam["towards_sg"], 0)
+                self.assertEqual(cam["total_vehicles"], 1)
+                self.assertEqual(cam["counts"]["car"], 1)
+
+    def test_tuas_outbound_alone_is_not_a_two_way_reading(self):
+        from unittest.mock import patch
+        bridge = self.mod.camera_result("4703", None, {"towards_jb":"Unavailable",
+                                         "towards_sg":"Unavailable"}, [], "glare")
+        outbound = self.mod.camera_result("4713", None, {"towards_jb":"Heavy"}, [("towards_jb", 2)] * 6)
+        for rows in ([bridge, outbound], [outbound]):
+            with self.subTest(rows=len(rows)), patch.object(self.mod, "analyze_camera", side_effect=rows):
+                group = self.mod.analyze_checkpoint_group(None, rows)
+                self.assertEqual(group["status"], "Unavailable")
+                for key in ("counts", "total_vehicles", "weighted_load", "towards_sg", "towards_jb"):
+                    self.assertIsNone(group[key], key)
+                self.assertEqual(group["cameras"][-1]["towards_jb"], 6)
+
     def test_sparse_trucks_do_not_make_a_dense_queue(self):
         from PIL import Image
         img = Image.linear_gradient("L").resize((1920, 1080)).convert("RGB")

@@ -164,21 +164,40 @@ def fetch_html(url: str = SOURCE, retries: int = 3, timeout: int = 30) -> str:
     raise last_exc
 
 
+def valid_cameras(cameras) -> bool:
+    # Match the minimum feed size and coordinate bounds used by the site tests.
+    return isinstance(cameras, list) and len(cameras) >= 50 and all(
+        isinstance(c, dict) and c.get("road_group")
+        and isinstance(c.get("latitude"), (int, float)) and 1.15 <= c["latitude"] <= 1.50
+        and isinstance(c.get("longitude"), (int, float)) and 103.58 <= c["longitude"] <= 104.10
+        for c in cameras
+    )
+
+
+def valid_snapshot() -> bool:
+    try:
+        data = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(data, dict) and valid_cameras(data.get("cameras"))
+            and data.get("count") == len(data["cameras"]) and bool(data.get("source_updated_at")))
+
+
 def main() -> None:
     try:
         html_text = fetch_html(SOURCE)
     except requests.RequestException as exc:
-        if OUTPUT.exists():
-            print(f"Warning: {SOURCE} temporarily unavailable ({type(exc).__name__}: {exc}). Keeping existing {OUTPUT.name}.")
+        if valid_snapshot():
+            print(f"::warning::SPF camera feed unavailable ({type(exc).__name__}). Keeping the last valid {OUTPUT.name}.")
             return
         raise
     stamp = date.today().isoformat()
     cameras = parse_cameras(html_text, stamp)
-    if not cameras:
-        if OUTPUT.exists():
-            print(f"Warning: No camera coordinates parsed from {SOURCE}. Keeping existing {OUTPUT.name}.")
+    if not valid_cameras(cameras):
+        if valid_snapshot():
+            print(f"::warning::Incomplete SPF camera feed. Keeping the last valid {OUTPUT.name}.")
             return
-        raise RuntimeError("No camera coordinates were found; refusing to overwrite feed")
+        raise RuntimeError("No valid SPF camera data or saved snapshot")
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(

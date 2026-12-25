@@ -33,9 +33,11 @@ globalThis.fetch = async () => new Response("", { status: 503 });
 assert.equal((await run("/cameras")).status, 502);
 
 const js = fs.readFileSync("script.js", "utf8");
-const valid = { cameras: [{ timestamp: payload.items[0].timestamp }] };
+const stamp = new Date(Date.now() - 30000).toISOString();
+const valid = { cameras: [{ camera_id: "4703", timestamp: stamp, count_quality: "preview", detected_vehicles: 4 }] };
 const ctx = vm.createContext({
-  document: { querySelector: () => null }, window: {}, clearTimeout, AbortSignal, console,
+  document: { querySelector: () => null, querySelectorAll: () => [] }, window: {},
+  setTimeout: () => 1, clearTimeout, AbortSignal, console,
   renderSummary() {}, renderGlance() {}, renderCheckpointAi() {}, renderCheckpoints() {}, updateTravelBriefing() {},
   checkpointData: {}, checkpointTraffic: null,
   fetch: async url => Response.json(url.endsWith("/cameras") ? payload :
@@ -43,7 +45,9 @@ const ctx = vm.createContext({
 });
 vm.runInContext(js.slice(js.indexOf("let laneExpiry"), js.indexOf("\n}", js.indexOf("async function refreshCheckpointData")) + 2), ctx);
 await ctx.refreshCheckpointAi();
-assert.equal(ctx.checkpointTraffic.tuas.cameras.length, 1);
+assert.equal(ctx.checkpointTraffic.tuas.pending, true);
+assert.equal(ctx.checkpointTraffic.tuas.singles[0].id, "4703");
+assert.match(ctx.checkpointTraffic.tuas.singles[0].levels[0], /4 vehicles detected/);
 await ctx.refreshCheckpointData();
 assert.equal(ctx.checkpointData.woodlands.length, 3);
 assert.equal(ctx.checkpointData.tuas.length, 3);
