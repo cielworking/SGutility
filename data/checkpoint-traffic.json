@@ -2,64 +2,64 @@
   "schema": 2,
   "model": "D-FINE-L ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-30T19:01:28.544128+00:00",
+  "last_updated": "2026-12-30T19:16:27.259231+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
       {
         "camera_id": "2701",
         "label": "Causeway",
-        "timestamp": "2026-12-31T02:59:00+08:00",
+        "timestamp": "2026-12-31T03:01:29+08:00",
         "count_quality": "available",
         "source_size": [
           1920,
           1080
         ],
-        "detected_vehicles": 15,
-        "total_vehicles": 49,
+        "detected_vehicles": 9,
+        "total_vehicles": 28,
         "density": {
           "towards_jb": {
             "level": "Low",
             "adjacent_sections": 0,
             "occupancy": [
-              0.03,
-              0.065,
-              0.004,
-              0.117,
-              0.186,
               0.0,
               0.0,
-              0.074
-            ],
-            "change_pp": -4.0,
-            "interval_seconds": 900
-          },
-          "towards_sg": {
-            "level": "Low",
-            "adjacent_sections": 0,
-            "occupancy": [
-              0.0,
-              0.0,
-              0.0,
-              0.0,
+              0.027,
               0.028,
               0.0,
               0.0,
-              0.057
+              0.0,
+              0.0
             ],
-            "change_pp": -3.1,
-            "interval_seconds": 900
+            "change_pp": -5.3,
+            "interval_seconds": 149
+          },
+          "towards_sg": {
+            "level": "Low",
+            "adjacent_sections": 1,
+            "occupancy": [
+              0.089,
+              0.0,
+              0.0,
+              0.322,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "change_pp": 4.1,
+            "interval_seconds": 149
           }
         },
         "counts": {
-          "car": 49,
+          "car": 27,
           "motorcycle": 0,
           "bus": 0,
-          "truck": 0
+          "truck": 1
         },
-        "towards_jb": 12,
+        "towards_jb": 3,
         "towards_jb_status": "Low",
-        "towards_sg": 37,
+        "towards_sg": 25,
         "towards_sg_status": "Low"
       },
       {
@@ -86,9 +86,7 @@
               0.0,
               0.025,
               0.199
-            ],
-            "change_pp": 8.6,
-            "interval_seconds": 840
+            ]
           },
           "towards_sg": {
             "level": "Low",
@@ -102,9 +100,7 @@
               0.0,
               0.0,
               0.0
-            ],
-            "change_pp": -0.2,
-            "interval_seconds": 840
+            ]
           }
         },
         "counts": {
@@ -120,18 +116,18 @@
       }
     ],
     "schema": 2,
-    "total_vehicles": 64,
-    "weighted_load": 64.0,
+    "total_vehicles": 43,
+    "weighted_load": 44.0,
     "counts": {
-      "car": 64,
+      "car": 42,
       "motorcycle": 0,
       "bus": 0,
-      "truck": 0
+      "truck": 1
     },
     "towards_jb_count_reason": null,
-    "towards_jb": 22,
+    "towards_jb": 13,
     "towards_jb_status": "Low",
-    "towards_sg": 42,
+    "towards_sg": 30,
     "towards_sg_status": "Low",
     "status": "Low"
   },
@@ -161,9 +157,7 @@
               0.0,
               0.0,
               0.0
-            ],
-            "change_pp": -11.1,
-            "interval_seconds": 900
+            ]
           },
           "towards_jb": {
             "level": "Low",
@@ -177,9 +171,7 @@
               0.057,
               0.151,
               0.0
-            ],
-            "change_pp": 2.1,
-            "interval_seconds": 900
+            ]
           }
         },
         "counts": {
@@ -196,7 +188,7 @@
       {
         "camera_id": "4713",
         "label": "Johor approach",
-        "timestamp": "2026-12-31T02:59:00+08:00",
+        "timestamp": "2026-12-31T03:01:29+08:00",
         "count_quality": "available",
         "source_size": [
           1920,
@@ -212,14 +204,14 @@
               0.0,
               0.0,
               0.0,
-              0.022,
               0.0,
-              0.068,
-              0.004,
+              0.0,
+              0.286,
+              0.037,
               0.0
             ],
-            "change_pp": -2.9,
-            "interval_seconds": 900
+            "change_pp": 2.9,
+            "interval_seconds": 149
           }
         },
         "counts": {
