@@ -144,9 +144,201 @@
     initCompactSeoGuides();
     initAutoExpire();
     initFeedbackWidget();
+    initLanguageSwitcher();
     initScrollPolish();
     initQuickShare();
     initFilterDrawers();
+  }
+
+  function initLanguageSwitcher() {
+    var headerInner = document.querySelector(".site-header .header-inner");
+    if (!headerInner || headerInner.querySelector(".sga-lang-wrap")) return;
+
+    var LANGS = [
+      { code: "en", short: "EN", label: "English" },
+      { code: "zh-CN", short: "中文", label: "中文 (简体)" },
+      { code: "ms", short: "BM", label: "Bahasa Melayu" },
+      { code: "ta", short: "தமிழ்", label: "தமிழ் (Tamil)" }
+    ];
+    var LANG_KEY = "sga-lang";
+
+    function readCookieLang() {
+      var m = document.cookie.match(/(?:^|;\s*)googtrans=\/en\/([^;]+)/);
+      return m && m[1] ? decodeURIComponent(m[1]) : "";
+    }
+
+    function getSavedLang() {
+      var fromCookie = readCookieLang();
+      if (fromCookie && LANGS.some(function (l) { return l.code === fromCookie; })) return fromCookie;
+      try {
+        var stored = window.localStorage.getItem(LANG_KEY);
+        if (stored && LANGS.some(function (l) { return l.code === stored; })) return stored;
+      } catch (e) {}
+      return "en";
+    }
+
+    function setGoogTransCookie(code) {
+      var host = window.location.hostname;
+      var domains = [host];
+      if (host.indexOf(".") !== -1 && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+        domains.push("." + host.replace(/^www\./, ""));
+      }
+      if (!code || code === "en") {
+        document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+        domains.forEach(function (d) {
+          document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=" + d;
+        });
+      } else {
+        var val = "/en/" + code;
+        document.cookie = "googtrans=" + val + "; path=/; SameSite=Lax";
+        domains.forEach(function (d) {
+          document.cookie = "googtrans=" + val + "; path=/; domain=" + d + "; SameSite=Lax";
+        });
+      }
+    }
+
+    function ensureGoogleTranslate(targetCode) {
+      if (!document.getElementById("sga-gt-host")) {
+        var host = document.createElement("div");
+        host.id = "sga-gt-host";
+        host.setAttribute("aria-hidden", "true");
+        document.body.appendChild(host);
+      }
+      function applyCombo(tries) {
+        var combo = document.querySelector(".goog-te-combo");
+        if (combo) {
+          combo.value = targetCode;
+          combo.dispatchEvent(new Event("change"));
+          return;
+        }
+        if (tries > 0) {
+          window.setTimeout(function () { applyCombo(tries - 1); }, 180);
+        }
+      }
+      if (window.google && window.google.translate && window.google.translate.TranslateElement) {
+        applyCombo(15);
+        return;
+      }
+      window.sgaGoogleTranslateInit = function () {
+        try {
+          new window.google.translate.TranslateElement(
+            { pageLanguage: "en", includedLanguages: "en,zh-CN,ms,ta", autoDisplay: false },
+            "sga-gt-host"
+          );
+          if (targetCode && targetCode !== "en") applyCombo(20);
+        } catch (e) {}
+      };
+      if (!document.getElementById("sga-gt-script")) {
+        var s = document.createElement("script");
+        s.id = "sga-gt-script";
+        s.src = "https://translate.google.com/translate_a/element.js?cb=sgaGoogleTranslateInit";
+        s.async = true;
+        document.head.appendChild(s);
+      }
+    }
+
+    var current = getSavedLang();
+    var activeObj = LANGS.find(function (l) { return l.code === current; }) || LANGS[0];
+
+    var brandStrong = headerInner.querySelector(".brand strong");
+    if (brandStrong) brandStrong.classList.add("notranslate");
+
+    var wrap = document.createElement("div");
+    wrap.className = "sga-lang-wrap notranslate";
+    wrap.setAttribute("translate", "no");
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sga-lang-btn";
+    btn.setAttribute("aria-haspopup", "menu");
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-label", "Change language");
+    btn.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>' +
+      '<span class="sga-lang-code">' + activeObj.short + '</span>' +
+      '<svg class="sga-lang-caret" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+    var menu = document.createElement("div");
+    menu.className = "sga-lang-menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+
+    function syncMenu(code) {
+      var found = LANGS.find(function (l) { return l.code === code; }) || LANGS[0];
+      var codeEl = btn.querySelector(".sga-lang-code");
+      if (codeEl) codeEl.textContent = found.short;
+      var items = menu.querySelectorAll(".sga-lang-option");
+      for (var i = 0; i < items.length; i++) {
+        var isSel = items[i].getAttribute("data-lang") === found.code;
+        items[i].setAttribute("aria-checked", isSel ? "true" : "false");
+        items[i].classList.toggle("is-active", isSel);
+      }
+    }
+
+    LANGS.forEach(function (lang) {
+      var opt = document.createElement("button");
+      opt.type = "button";
+      opt.className = "sga-lang-option";
+      opt.setAttribute("role", "menuitemradio");
+      opt.setAttribute("data-lang", lang.code);
+      opt.setAttribute("aria-checked", lang.code === current ? "true" : "false");
+      if (lang.code === current) opt.classList.add("is-active");
+      opt.innerHTML = '<span>' + lang.label + '</span><span class="sga-lang-check" aria-hidden="true">✓</span>';
+      opt.addEventListener("click", function () {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+        try { window.localStorage.setItem(LANG_KEY, lang.code); } catch (e) {}
+        setGoogTransCookie(lang.code);
+        syncMenu(lang.code);
+        if (lang.code === "en") {
+          showToast("Switching to English…");
+          window.location.reload();
+        } else {
+          showToast("Translating to " + lang.label + "…");
+          ensureGoogleTranslate(lang.code);
+        }
+      });
+      menu.appendChild(opt);
+    });
+
+    btn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var open = menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+
+    document.addEventListener("click", function (ev) {
+      if (!menu.hidden && !wrap.contains(ev.target)) {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && !menu.hidden) {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+
+    var fbBtn = headerInner.querySelector(".sga-fb-trigger");
+    var themeCtrl = headerInner.querySelector(".theme-control");
+    if (fbBtn) {
+      headerInner.insertBefore(wrap, fbBtn);
+    } else if (themeCtrl) {
+      headerInner.insertBefore(wrap, themeCtrl);
+    } else {
+      headerInner.appendChild(wrap);
+    }
+
+    if (current !== "en") {
+      setGoogTransCookie(current);
+      ensureGoogleTranslate(current);
+    }
   }
 
   function initFilterDrawers() {

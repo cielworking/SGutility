@@ -393,7 +393,7 @@ function renderNews() {
   const filteredNews = selectedNewsCategory === "All"
     ? newsResults.headlines
     : newsResults.headlines.filter(item => item.category === selectedNewsCategory);
-  const limit = mode === "full" ? 64 : mode === "teaser" ? 6 : 20;
+  const limit = mode === "full" ? 64 : mode === "teaser" ? 4 : 20;
   const topNews = filteredNews.slice(0, limit);
 
   const heroIndex = mode === "full" ? topNews.findIndex(item => typeof item.image === "string" && /^https?:\/\//i.test(item.image)) : -1;
@@ -425,7 +425,7 @@ function renderNews() {
   const cardMarkup = item => {
     const categoryClass = String(item.category || "general").toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const imgUrl = typeof item.image === "string" && /^https?:\/\//i.test(item.image) ? item.image : "";
-    const imgHtml = imgUrl && mode === "full"
+    const imgHtml = imgUrl && (mode === "full" || mode === "teaser")
       ? `<div class="news-thumb-wrap"><img class="news-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.news-thumb-wrap').remove()"></div>`
       : "";
     const textOnlyClass = mode === "full" && !imgUrl ? " news-card-textonly" : "";
@@ -434,7 +434,8 @@ function renderNews() {
       : "";
     if (mode !== "full") {
       return `
-        <a class="news-card-item" href="${item.url}" target="_blank" rel="noopener noreferrer">
+        <a class="news-card-item${imgHtml ? " has-thumb" : ""}" href="${item.url}" target="_blank" rel="noopener noreferrer">
+          ${imgHtml}
           <span class="news-tag news-${categoryClass}">${escapeHtml(item.category)}</span>
           <strong>${escapeHtml(item.title)}</strong>
           <small>${escapeHtml(item.source)}${item.published ? " · " + escapeHtml(item.published) : ""}</small>
