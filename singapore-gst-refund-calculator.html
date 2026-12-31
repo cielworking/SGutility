@@ -25,7 +25,7 @@
   <script>
 (function(){try{var m=localStorage.getItem("sga-theme-mode");if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.setAttribute("data-theme-mode",m);}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode","system");}})();
 </script>
-<link rel="stylesheet" href="/style.css?v=44">
+<link rel="stylesheet" href="/style.css?v=45">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -84,26 +84,26 @@
   ]
 }
   </script>
-<script src="/theme.js?v=4" defer></script>
+<script src="/theme.js?v=5" defer></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script>
   <script src="/analytics.js"></script>
   <style>
-    .gst-calc-box { background: var(--surface, #1e293b); border: 1px solid var(--border, rgba(148, 163, 184, 0.25)); border-radius: 16px; padding: 1.5rem; margin-bottom: 2rem; }
-    .gst-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; align-items: end; }
+    .gst-calc-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.4rem; margin-bottom: 1.5rem; }
+    .gst-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.15rem; align-items: end; }
     .gst-field { display: flex; flex-direction: column; gap: 0.4rem; }
-    .gst-field label { font-size: 0.875rem; font-weight: 600; }
-    .gst-field input, .gst-field select { width: 100%; padding: 0.75rem 1rem; border-radius: 10px; border: 1px solid var(--border, rgba(148, 163, 184, 0.35)); background: var(--surface-subtle); color: var(--text); font: inherit; font-size: 1.15rem; font-weight: 700; }
-    .gst-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
-    .gst-stat { border: 1px solid var(--border, rgba(148, 163, 184, 0.25)); border-radius: 12px; padding: 1rem; background: var(--surface, rgba(15, 23, 42, 0.5)); }
-    .gst-stat.highlight { border-color: #3b82f6; background: rgba(59, 130, 246, 0.1); }
-    .gst-stat-label { font-size: 0.8rem; opacity: 0.85; margin-bottom: 0.35rem; }
+    .gst-field label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+    .gst-field input, .gst-field select { width: 100%; padding: 0.75rem 1rem; border-radius: 12px; border: 1.5px solid var(--border-strong); background: var(--surface-subtle); color: var(--text); font: inherit; font-size: 1.1rem; font-weight: 700; }
+    .gst-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; margin: 1.25rem 0; }
+    .gst-stat { border: 1px solid var(--border); border-radius: 12px; padding: 1rem; background: var(--surface-subtle); color: var(--text); }
+    .gst-stat.highlight { border-color: var(--brand); background: var(--brand-soft); }
+    .gst-stat-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-bottom: 0.35rem; }
     .gst-stat-value { font-size: 1.5rem; font-weight: 800; line-height: 1.2; color: var(--brand); }
-    .gst-stat-sub { font-size: 0.78rem; opacity: 0.8; margin-top: 0.35rem; }
-    .etrs-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
-    .etrs-step-card { border: 1px solid var(--border, rgba(148, 163, 184, 0.2)); border-radius: 12px; padding: 1.25rem; background: var(--surface, rgba(15, 23, 42, 0.6)); position: relative; }
-    .step-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #2563eb; color: #fff; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.75rem; }
-    .etrs-step-card h3 { font-size: 1rem; margin: 0 0 0.5rem 0; }
-    .etrs-step-card p { font-size: 0.875rem; line-height: 1.5; margin: 0; opacity: 0.9; }
+    .gst-stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 0.35rem; }
+    .etrs-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+    .etrs-step-card { border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; background: var(--surface-subtle); color: var(--text); position: relative; }
+    .step-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.65rem; }
+    .etrs-step-card h3 { font-size: 1rem; margin: 0 0 0.45rem 0; color: var(--text); }
+    .etrs-step-card p { font-size: 0.875rem; line-height: 1.5; margin: 0; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -130,7 +130,7 @@
         <div>
           <p class="eyebrow">Shopping &amp; Tax Refund Utility</p>
           <h1>Singapore 9% GST Tourist Refund Calculator</h1>
-          <p>Estimate your actual tourist tax refund payout at Changi Airport under the electronic Tourist Refund Scheme (eTRS) after operator handling fees.</p>
+          <p>Estimate your Changi Airport 9% GST eTRS refund payout after handling fees.</p>
         </div>
       </div>
     </section>
@@ -171,7 +171,7 @@
             </div>
           </div>
 
-          <div id="min-spend-warning" style="display:none; padding: 0.75rem 1rem; border-radius: 8px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #fca5a5; font-size: 0.875rem;">
+          <div id="min-spend-warning" style="display:none; padding: 0.75rem 1rem; border-radius: 10px; background: var(--red-soft); border: 1px solid var(--red); color: var(--red); font-weight: 600; font-size: 0.875rem;">
             ⚠️ Minimum spend per participating retailer is <strong>S$100</strong> (accumulable up to 3 same-day receipts). Purchases under S$100 are not eligible for eTRS GST refunds.
           </div>
         </div>

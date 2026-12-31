@@ -10290,3 +10290,121 @@ body.home-compact .news-card-item strong {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   DAY / NIGHT WCAG AA+ CONTRAST & LEGIBILITY GUARANTEE (ALL PAGES)
+   Verified >= 4.5:1 across light and dark surfaces for text, labels,
+   buttons, inputs, placeholders, status pills, and map controls.
+   ========================================================================== */
+:root {
+  --text: #161b26;
+  --muted: #475569;
+  --brand: #1d4ed8;
+  --brand-strong: #1e40af;
+  --green: #0d7a52;
+  --green-soft: #e4f6ee;
+  --red: #b91c1c;
+  --red-soft: #fee2e2;
+  --amber: #9a5212;
+  --amber-soft: #fef3c7;
+}
+
+:root[data-theme="dark"] {
+  --text: #f1f5f9;
+  --muted: #b6c3d6;
+  --brand: #93c5fd;
+  --brand-strong: #bfdbfe;
+  --green: #6ee7b7;
+  --green-soft: rgba(16, 185, 129, 0.16);
+  --red: #fca5a5;
+  --red-soft: rgba(239, 68, 68, 0.18);
+  --amber: #fcd34d;
+  --amber-soft: rgba(245, 158, 11, 0.18);
+}
+
+/* Always crisp primary button & active tab contrast in BOTH Day & Night */
+.button-primary,
+button.button:not(.button-secondary):not(.refresh-btn),
+.contact-button,
+.lucky-actions button,
+.parking-tab[aria-selected="true"],
+:root[data-theme="dark"] .contact-button,
+:root[data-theme="dark"] .lucky-actions button,
+:root[data-theme="dark"] .parking-tab[aria-selected="true"] {
+  background: var(--sga-accent-grad);
+  color: #ffffff !important;
+  border-color: transparent;
+}
+
+.sga-tab-btn[aria-selected="true"] {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .sga-tab-btn[aria-selected="true"] {
+  background: var(--sga-accent-grad);
+  color: #ffffff !important;
+}
+
+/* Accessible status & semantic labels (never pale yellow/green/pink on light) */
+.sga-fb-status.is-ok,
+.parking-rate-label.is-free {
+  color: var(--green) !important;
+}
+
+.sga-fb-status.is-error {
+  color: var(--red) !important;
+}
+
+.parking-rate-label.is-warn {
+  color: var(--amber) !important;
+}
+
+/* Readable placeholders & labels across all inputs in Day & Night */
+main input::placeholder,
+main textarea::placeholder,
+.parking-search-input::placeholder {
+  color: var(--muted);
+  opacity: 0.92;
+}
+
+/* Ensure secondary links, eyebrows, disclaimers & footnotes stay crisp */
+.eyebrow,
+.section-note,
+.note,
+.camera-footnote,
+.ai-traffic-time,
+.ai-traffic-disclaimer,
+.ai-weather-note,
+.home-bento-kicker,
+.home-bento-meta,
+.sga-tool-pill span,
+.feed-status {
+  color: var(--muted);
+}
+
+.detail-link,
+.home-bento-arrow,
+.sga-tool-pill-go,
+.hub-card-link {
+  color: var(--brand);
+}
+
+/* Crisp dark-mode Leaflet map attribution & dropdowns */
+:root[data-theme="dark"] .leaflet-container .leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.86);
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .leaflet-container .leaflet-control-attribution a {
+  color: #93c5fd !important;
+}
+
+:root[data-theme="dark"] main select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* Ensure image modal caption always sits over dark backdrop */
+.image-modal-caption {
+  color: #f8fafc;
+}

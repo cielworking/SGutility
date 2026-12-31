@@ -25,7 +25,7 @@
   <script>
 (function(){try{var m=localStorage.getItem("sga-theme-mode");if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.setAttribute("data-theme-mode",m);}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode","system");}})();
 </script>
-<link rel="stylesheet" href="/style.css?v=44">
+<link rel="stylesheet" href="/style.css?v=45">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -89,18 +89,18 @@
   ]
 }
   </script>
-<script src="/theme.js?v=4" defer></script>
+<script src="/theme.js?v=5" defer></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script>
   <script src="/analytics.js"></script>
   <style>
-    .sgac-badge-alert { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.95rem; }
-    .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; margin: 1.5rem 0; }
-    .rule-card { border: 1px solid var(--border, rgba(148, 163, 184, 0.25)); border-radius: 12px; padding: 1.25rem; background: var(--surface, rgba(15, 23, 42, 0.6)); }
-    .rule-card h3 { font-size: 1.05rem; margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.5rem; }
-    .rule-card p { font-size: 0.875rem; line-height: 1.5; margin: 0; opacity: 0.9; }
-    .table-customs { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 1rem 0; }
-    .table-customs th, .table-customs td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.2)); text-align: left; }
-    .table-customs th { font-weight: 700; opacity: 0.8; }
+    .sgac-badge-alert { background: var(--red-soft); border: 1px solid var(--red); color: var(--red); padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.95rem; font-weight: 600; }
+    .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.15rem; margin: 1.25rem 0; }
+    .rule-card { border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; background: var(--surface-subtle); color: var(--text); }
+    .rule-card h3 { font-size: 1.05rem; margin: 0 0 0.45rem 0; display: flex; align-items: center; gap: 0.5rem; color: var(--text); }
+    .rule-card p { font-size: 0.875rem; line-height: 1.5; margin: 0; color: var(--muted); }
+    .table-customs { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 1rem 0; color: var(--text); }
+    .table-customs th, .table-customs td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; }
+    .table-customs th { font-weight: 700; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -169,12 +169,12 @@
             <tbody>
               <tr>
                 <td><strong>Vapes &amp; E-Cigarettes</strong></td>
-                <td><span style="color:#ef4444;font-weight:700;">STRICTLY BANNED</span></td>
+                <td><span style="color:var(--red);font-weight:700;">STRICTLY BANNED</span></td>
                 <td>Possession fine up to S$2,000. Importing carries up to S$10,000 fine and prison. Do not pack in luggage.</td>
               </tr>
               <tr>
                 <td><strong>Chewing Gum</strong></td>
-                <td><span style="color:#ef4444;font-weight:700;">PROHIBITED</span></td>
+                <td><span style="color:var(--red);font-weight:700;">PROHIBITED</span></td>
                 <td>Import of chewing gum is prohibited under Singapore law (oral dental/nicotine gum requires prescription).</td>
               </tr>
               <tr>

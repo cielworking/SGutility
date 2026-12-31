@@ -240,9 +240,21 @@ def render_content(country, kind, cache):
         data = feed.get("data", {})
         period = data.get("valid_period", {})
         rows = data.get("forecasts", [])
+        wet = [r for r in rows if any(k in str(r.get("forecast", "")).lower() for k in ("rain", "shower", "thundery"))]
+        dry_n = len(rows) - len(wet)
+        summary_pill = (
+            f'<div class="home-bento-cp-row" style="margin:10px 0 12px;">'
+            f'<strong>1-Glance Summary</strong>'
+            f'<span><span class="ai-status-pill {"is-medium" if wet else "is-low"}">'
+            f'{"Rain in " + str(len(wet)) + " areas" if wet else "No rain forecast"}'
+            f'</span> <span class="home-bento-meta">· {dry_n} dry/cloudy areas</span></span></div>'
+        )
         controls = '<label class="weather-filter">Singapore area <select data-area-filter><option value="">All areas</option>' + ''.join(f'<option>{esc(r["area"])}</option>' for r in rows) + '</select></label>'
-        content = freshness(feed, data.get("timestamp"), period.get("end")) + f'<p>Forecast valid: <strong>{time(period.get("start"))} to {time(period.get("end"))}</strong></p>'
-        content += controls + '<div class="weather-grid">' + ''.join(f'<article class="weather-tile" data-area="{esc(r["area"])}"><h3>{esc(r["area"])}</h3><p class="weather-condition">{esc(r["forecast"])}</p></article>' for r in rows) + '</div>'
+        content = freshness(feed, data.get("timestamp"), period.get("end")) + summary_pill + f'<p>Forecast valid: <strong>{time(period.get("start"))} to {time(period.get("end"))}</strong></p>'
+        content += controls
+        if wet:
+            content += '<div class="weather-grid" style="margin-bottom:14px;">' + ''.join(f'<article class="weather-tile" data-area="{esc(r["area"])}"><h3>{esc(r["area"])}</h3><p class="weather-condition">{esc(r["forecast"])}</p></article>' for r in wet[:8]) + '</div>'
+        content += f'<details class="sga-feature-drawer" data-filter-drawer><summary><strong>All {len(rows)} Singapore areas</strong><span class="sga-feature-drawer-pill">View all</span></summary><div class="sga-feature-drawer-body"><div class="weather-grid">' + ''.join(f'<article class="weather-tile" data-area="{esc(r["area"])}"><h3>{esc(r["area"])}</h3><p class="weather-condition">{esc(r["forecast"])}</p></article>' for r in rows) + '</div></div></details>'
         return content, "https://www.weather.gov.sg/", "Meteorological Service Singapore / data.gov.sg", "The two-hour forecast describes expected weather by area. It is a forecast, not a measurement of rain already fallen or an exact rain-start time. Check the validity window before planning your journey."
     if country == "malaysia" and kind == "rain-forecast":
         feed = cache.get("my_rain", {})
@@ -293,12 +305,23 @@ def render_content(country, kind, cache):
         return content, "https://www.haze.gov.sg/", "NEA / data.gov.sg", "The 24-hour Pollutant Standards Index (PSI) and one-hour PM2.5 concentration have different averaging periods and units. PM2.5 is shown in micrograms per cubic metre, not as an index. Air-quality readings alone do not establish the cause of pollution. See NEA for current advisories."
     feed = cache.get("my_haze", {})
     rows = feed.get("data", [])
-    content = '<label class="weather-filter">State / territory <select data-state-filter><option value="">All states</option>' + ''.join(f'<option>{esc(s)}</option>' for s in sorted({r["state"] for r in rows})) + '</select></label><div class="weather-grid">'
+    good_n = sum(1 for r in rows if category(r.get("api"))[1] == "good")
+    mod_n = sum(1 for r in rows if category(r.get("api"))[1] == "moderate")
+    bad_n = sum(1 for r in rows if category(r.get("api"))[1] == "unhealthy")
+    summary_pill = (
+        f'<div class="home-bento-cp-row" style="margin:10px 0 12px;">'
+        f'<strong>1-Glance Summary</strong>'
+        f'<span><span class="ai-status-pill {"is-heavy" if bad_n else ("is-medium" if mod_n else "is-low")}">'
+        f'{good_n} Good · {mod_n} Moderate{(" · " + str(bad_n) + " Unhealthy") if bad_n else ""}'
+        f'</span></span></div>'
+    )
+    content = summary_pill + '<label class="weather-filter">State / territory <select data-state-filter><option value="">All states</option>' + ''.join(f'<option>{esc(s)}</option>' for s in sorted({r["state"] for r in rows})) + '</select></label>'
+    tiles = []
     for row in rows:
         _, tone = category(row.get("api"))
         label = row.get("category") if row.get("api") is not None else "Unavailable"
-        content += f'<article class="weather-tile" data-state="{esc(row["state"])}"><h3>{esc(row["location"])}</h3><p class="air-reading">{esc(row.get("api"))} <small>API / IPU</small></p><span class="air-category {tone}">{esc(label)}</span><p>Dominant pollutant: {esc(row.get("dominant"))}</p><p>Reported: {time(row.get("reported_at"))}</p>{freshness(feed, row.get("reported_at"))}</article>'
-    content += '</div>'
+        tiles.append(f'<article class="weather-tile" data-state="{esc(row["state"])}"><h3>{esc(row["location"])}</h3><p class="air-reading">{esc(row.get("api"))} <small>API / IPU</small></p><span class="air-category {tone}">{esc(label)}</span><p>Dominant pollutant: {esc(row.get("dominant"))}</p><p>Reported: {time(row.get("reported_at"))}</p>{freshness(feed, row.get("reported_at"))}</article>')
+    content += f'<details class="sga-feature-drawer" data-filter-drawer><summary><strong>All {len(rows)} Malaysia monitoring stations</strong><span class="sga-feature-drawer-pill">View all</span></summary><div class="sga-feature-drawer-body"><div class="weather-grid">' + ''.join(tiles) + '</div></div></details>'
     return content, "https://eqms.doe.gov.my/APIMS/main", "Department of Environment Malaysia / APIMS", "Malaysia reports the Air Pollutant Index (API), also called Indeks Pencemaran Udara (IPU), by monitoring station. Select a state to find nearby stations. The displayed category comes from DOE. API / IPU and Singapore PSI are different national indices; compare their labels and reporting periods rather than treating the values as interchangeable. These are reported readings, not a haze forecast."
 
 
@@ -360,7 +383,7 @@ def main():
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{esc(doc_title)} | SG Alerts</title><meta name="description" content="{esc(meta_desc)}"><link rel="canonical" href="https://sgalerts.com{path}">
 <meta property="og:title" content="{esc(doc_title)} | SG Alerts"><meta property="og:description" content="{esc(meta_desc)}"><meta property="og:url" content="https://sgalerts.com{path}"><meta property="og:type" content="website"><meta property="og:image" content="https://sgalerts.com/assets/og-share.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(doc_title)} | SG Alerts"><meta name="twitter:description" content="{esc(meta_desc)}"><meta name="twitter:image" content="https://sgalerts.com/assets/og-share.png">
-<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#0c2554" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/site.webmanifest">{head_extra}{THEME_INIT}<link rel="stylesheet" href="/style.css?v=44"><script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script><script src="/analytics.js"></script><script src="/theme.js?v=4" defer></script>
+<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#0c2554" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/site.webmanifest">{head_extra}{THEME_INIT}<link rel="stylesheet" href="/style.css?v=45"><script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script><script src="/analytics.js"></script><script src="/theme.js?v=5" defer></script>
 <script type="application/ld+json">{json.dumps(schema).replace('<', chr(92)+'u003c')}</script><script src="/weather.js?v=5" defer></script><script src="/script.js?v=14" defer></script></head>
 <body><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="header-inner"><a class="brand" href="/" aria-label="SG Alerts home"><span class="brand-mark"><img src="/assets/logo-96.webp" alt="" width="48" height="48"></span><span><strong>SG Alerts</strong><small>Singapore daily utility dashboard</small></span></a>{nav}{THEME_CONTROL}</div></header>
 <main id="main-content" class="content-page weather-page"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">SG Alerts</a> / {esc(title)}</nav><section class="page-hero"><div><p class="eyebrow">{country.title()} · Official data</p><h1>{esc(title)}</h1><p>{esc(desc)}</p></div></section>

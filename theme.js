@@ -146,6 +146,18 @@
     initFeedbackWidget();
     initScrollPolish();
     initQuickShare();
+    initFilterDrawers();
+  }
+
+  function initFilterDrawers() {
+    var filters = document.querySelectorAll("[data-area-filter], [data-state-filter]");
+    for (var i = 0; i < filters.length; i++) {
+      filters[i].addEventListener("change", function () {
+        if (!this.value) return;
+        var drawer = document.querySelector("[data-filter-drawer]");
+        if (drawer && !drawer.open) drawer.open = true;
+      });
+    }
   }
 
   function initAutoExpire() {
