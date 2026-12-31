@@ -9502,7 +9502,8 @@ html.is-scrolled .site-header {
 
 .button-primary,
 button.button:not(.button-secondary):not(.refresh-btn) {
-  background: var(--sga-accent-grad);
+  background-color: #2563eb;
+  background-image: var(--sga-accent-grad);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22) inset, 0 6px 18px -8px rgba(37, 99, 235, 0.55);
@@ -9510,7 +9511,8 @@ button.button:not(.button-secondary):not(.refresh-btn) {
 
 .button-primary:hover,
 button.button:not(.button-secondary):not(.refresh-btn):hover {
-  background: var(--sga-accent-grad-hover);
+  background-color: #1d4ed8;
+  background-image: var(--sga-accent-grad-hover);
   transform: translateY(-1.5px);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.26) inset, 0 10px 22px -8px rgba(37, 99, 235, 0.65);
 }
@@ -9690,30 +9692,62 @@ main select:focus,
 }
 
 /* ==========================================================================
-   1-GLANCE COMPACT PAGE HEROES (SITE-WIDE)
+   1-GLANCE COMPACT PAGE HEROES (SITE-WIDE — ALWAYS HIGH CONTRAST ON NAVY)
    Puts live cameras, maps, and numbers above the fold on mobile & desktop.
    ========================================================================== */
 .page-hero,
 .page-hero.specialist-hero {
-  padding: 16px 20px;
+  padding: 18px 22px;
   margin-bottom: 14px;
   border-radius: 18px;
-  gap: 12px;
+  gap: 14px;
+  background-color: #122240;
+  background-image:
+    radial-gradient(ellipse 60% 95% at 90% 8%, rgba(251, 191, 36, 0.15), transparent 65%),
+    radial-gradient(ellipse 55% 85% at 8% 92%, rgba(99, 102, 241, 0.22), transparent 68%),
+    linear-gradient(135deg, #0f1d38 0%, #162647 100%);
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  color: #f8fafc;
+}
+
+.page-hero .eyebrow {
+  color: #fcd34d !important;
+  margin: 0 0 3px;
 }
 
 .page-hero h1 {
-  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  font-size: clamp(1.28rem, 2.2vw, 1.68rem);
   line-height: 1.2;
   letter-spacing: -0.025em;
-  margin: 2px 0 4px;
+  margin: 2px 0 5px;
+  color: #ffffff !important;
 }
 
 .page-hero p:not(.eyebrow) {
   margin: 0;
   font-size: 0.9rem;
   line-height: 1.45;
-  color: var(--muted);
+  color: #cbd5e1 !important;
   max-width: 68ch;
+}
+
+.page-hero-icon {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  color: #bfdbfe;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.page-hero-icon svg {
+  width: 21px;
+  height: 21px;
 }
 
 .specialist-hero-actions {
@@ -9723,24 +9757,67 @@ main select:focus,
   gap: 8px;
 }
 
-.specialist-hero-actions .detail-link {
+.page-hero .specialist-hero-actions .detail-link,
+.page-hero .specialist-hero-actions .sga-share-btn,
+.page-hero .detail-link,
+.page-hero .sga-share-btn,
+.page-hero .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 0.36rem 0.78rem;
+  gap: 6px;
+  padding: 0.42rem 0.86rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #ffffff !important;
   text-decoration: none;
-  transition: transform 0.18s var(--sga-ease-spring), border-color 0.18s ease, color 0.18s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.18s var(--sga-ease-spring), background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.specialist-hero-actions .detail-link:hover {
-  transform: translateY(-1px);
-  border-color: var(--brand);
-  color: var(--brand);
+.page-hero .specialist-hero-actions .detail-link:hover,
+.page-hero .specialist-hero-actions .sga-share-btn:hover,
+.page-hero .detail-link:hover,
+.page-hero .sga-share-btn:hover,
+.page-hero .back-link:hover {
+  transform: translateY(-1.5px);
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  color: #ffffff !important;
+}
+
+/* Compact 1-line advisory bar on Checkpoints */
+.travel-alert-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 11px 16px !important;
+  border-radius: 14px !important;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.travel-alert-banner .detail-link {
+  flex-shrink: 0;
+  padding: 0.32rem 0.75rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+}
+
+/* Fix Homepage top card padding (overrides old padding: 0 rule) */
+body.home-compact .content-grid > .surface-card.wide-card:first-of-type {
+  padding: 22px 24px 24px !important;
+  overflow: visible;
+}
+
+@media (max-width: 720px) {
+  body.home-compact .content-grid > .surface-card.wide-card:first-of-type {
+    padding: 16px 14px 18px !important;
+  }
 }
 
 @media (max-width: 720px) {
@@ -9820,15 +9897,96 @@ main select:focus,
 }
 
 .home-quick-pills a.is-primary {
-  background: var(--sga-accent-grad);
+  background-color: #2563eb;
+  background-image: var(--sga-accent-grad);
   color: #fff;
   border-color: transparent;
   box-shadow: 0 6px 16px -8px rgba(37, 99, 235, 0.55);
 }
 
 .home-quick-pills a.is-primary:hover {
-  background: var(--sga-accent-grad-hover);
+  background-color: #1d4ed8;
+  background-image: var(--sga-accent-grad-hover);
   color: #fff;
+}
+
+.home-quick-pills a svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* Color-coded modern Lucide SVG icon squircles (Bento cards & Quick Tools) */
+.sga-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  transition: transform 0.22s var(--sga-ease-spring);
+}
+
+.sga-icon-badge svg {
+  width: 18px;
+  height: 18px;
+}
+
+.home-bento-card:hover .sga-icon-badge,
+.sga-tool-pill:hover .sga-icon-badge {
+  transform: scale(1.06);
+}
+
+.sga-icon-badge.is-indigo { background: #e0e7ff; color: #3730a3; border-color: #c7d2fe; }
+.sga-icon-badge.is-amber  { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.sga-icon-badge.is-violet { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+.sga-icon-badge.is-sky    { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+.sga-icon-badge.is-rose   { background: #ffe4e6; color: #9f1239; border-color: #fecdd3; }
+.sga-icon-badge.is-emerald{ background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+.sga-icon-badge.is-teal   { background: #ccfbf1; color: #115e59; border-color: #99f6e4; }
+.sga-icon-badge.is-slate  { background: #e2e8f0; color: #1e293b; border-color: #cbd5e1; }
+
+:root[data-theme="dark"] .sga-icon-badge.is-indigo { background: rgba(99, 102, 241, 0.22); color: #c7d2fe; border-color: rgba(129, 140, 248, 0.35); }
+:root[data-theme="dark"] .sga-icon-badge.is-amber  { background: rgba(245, 158, 11, 0.20); color: #fde68a; border-color: rgba(251, 191, 36, 0.34); }
+:root[data-theme="dark"] .sga-icon-badge.is-violet { background: rgba(139, 92, 246, 0.22); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.35); }
+:root[data-theme="dark"] .sga-icon-badge.is-sky    { background: rgba(14, 165, 233, 0.22); color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); }
+:root[data-theme="dark"] .sga-icon-badge.is-rose   { background: rgba(244, 63, 94, 0.22);  color: #fecdd3; border-color: rgba(251, 113, 133, 0.35); }
+:root[data-theme="dark"] .sga-icon-badge.is-emerald{ background: rgba(16, 185, 129, 0.20); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.34); }
+:root[data-theme="dark"] .sga-icon-badge.is-teal   { background: rgba(20, 184, 166, 0.20); color: #99f6e4; border-color: rgba(45, 212, 191, 0.34); }
+:root[data-theme="dark"] .sga-icon-badge.is-slate  { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border-color: rgba(148, 163, 184, 0.30); }
+
+.home-bento-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-bento-id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.sga-tool-pill-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sga-tool-pill .sga-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.sga-tool-pill .sga-icon-badge svg {
+  width: 16px;
+  height: 16px;
 }
 
 :root[data-theme="dark"] .home-quick-pills a:not(.is-primary) {
@@ -10331,7 +10489,8 @@ button.button:not(.button-secondary):not(.refresh-btn),
 :root[data-theme="dark"] .contact-button,
 :root[data-theme="dark"] .lucky-actions button,
 :root[data-theme="dark"] .parking-tab[aria-selected="true"] {
-  background: var(--sga-accent-grad);
+  background-color: #2563eb;
+  background-image: var(--sga-accent-grad);
   color: #ffffff !important;
   border-color: transparent;
 }
@@ -10341,8 +10500,113 @@ button.button:not(.button-secondary):not(.refresh-btn),
 }
 
 :root[data-theme="dark"] .sga-tab-btn[aria-selected="true"] {
-  background: var(--sga-accent-grad);
+  background-color: #2563eb;
+  background-image: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
   color: #ffffff !important;
+}
+
+/* Mobile single-row pill rails to bring live cards & cameras higher above the fold */
+@media (max-width: 640px) {
+  .home-quick-pills,
+  .page-hero .specialist-hero-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    max-width: 100%;
+  }
+  .home-quick-pills::-webkit-scrollbar,
+  .page-hero .specialist-hero-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .home-quick-pills a,
+  .page-hero .specialist-hero-actions .detail-link,
+  .page-hero .specialist-hero-actions .sga-share-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    width: auto !important;
+  }
+  #cp-panel-woodlands .card-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+  }
+  #cp-panel-woodlands .card-actions > * {
+    padding: 0.36rem 0.68rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}
+
+/* Deepen Light-Mode status pills & lot badges to >= 6.5:1 AAA contrast */
+.ai-status-pill.is-low,
+.lot-pill.is-plenty {
+  background: #d1fae5 !important;
+  border-color: #6ee7b7 !important;
+  color: #065f46 !important;
+}
+
+.ai-status-pill.is-medium,
+.lot-pill.is-limited {
+  background: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+
+.ai-status-pill.is-heavy,
+.lot-pill.is-full {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+}
+
+.ai-live-eta-pill {
+  background: #ccfbf1 !important;
+  border-color: #5eead4 !important;
+  color: #115e59 !important;
+}
+
+:root[data-theme="dark"] .ai-status-pill.is-low,
+:root[data-theme="dark"] .lot-pill.is-plenty {
+  background: rgba(16, 185, 129, 0.20) !important;
+  border-color: rgba(52, 211, 153, 0.42) !important;
+  color: #a7f3d0 !important;
+}
+
+:root[data-theme="dark"] .ai-status-pill.is-medium,
+:root[data-theme="dark"] .lot-pill.is-limited {
+  background: rgba(245, 158, 11, 0.20) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+  color: #fde68a !important;
+}
+
+:root[data-theme="dark"] .ai-status-pill.is-heavy,
+:root[data-theme="dark"] .lot-pill.is-full {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #fecaca !important;
+}
+
+:root[data-theme="dark"] .ai-live-eta-pill {
+  background: rgba(20, 184, 166, 0.20) !important;
+  border-color: rgba(45, 212, 191, 0.42) !important;
+  color: #99f6e4 !important;
+}
+
+/* Uniform modern calculator inputs & alignment */
+.calc-controls {
+  align-items: end;
+}
+
+.calc-field select,
+.calc-field input {
+  background-color: var(--surface) !important;
+}
+
+:root[data-theme="dark"] .calc-field select,
+:root[data-theme="dark"] .calc-field input {
+  background-color: rgba(15, 23, 42, 0.78) !important;
 }
 
 /* Accessible status & semantic labels (never pale yellow/green/pink on light) */

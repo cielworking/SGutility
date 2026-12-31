@@ -2224,10 +2224,11 @@ function renderCheckpointAi() {
 
 function renderGlance() {
   document.querySelectorAll("[data-density]").forEach(node => {
-    const group = checkpointTraffic[node.dataset.density];
+    const raw = checkpointTraffic[node.dataset.density];
+    const group = raw?.pending && raw.previous ? raw.previous : raw;
     const level = summarizeCheckpoint(group).jbLevel;
-    node.classList.remove("is-low", "is-medium", "is-heavy");
     if (level === "Low" || level === "Medium" || level === "Heavy") {
+      node.classList.remove("is-low", "is-medium", "is-heavy");
       node.classList.add("is-" + level.toLowerCase());
       node.textContent = level;
       if (group?.oldest) node.title = "Updated " + shortClockSgt(new Date(group.oldest).toISOString()) + " SGT";

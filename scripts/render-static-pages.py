@@ -1315,14 +1315,24 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         pill_cls = f"ai-status-pill {slug}" if slug else "ai-status-pill"
         return f'<span class="{pill_cls}" data-density="{key}">{html.escape(label)}</span><span class="home-bento-meta">{eta_str}</span>'
 
+    ic_cam = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>'
+    ic_fuel = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>'
+    ic_coe = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>'
+    ic_rain = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>'
+    ic_pools = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>'
+    ic_park = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>'
+
     return f"""<div class="home-bento-grid">
       <article class="home-bento-card is-featured">
-        <div>
-          <div class="home-bento-top">
-            <span class="home-bento-kicker"><span class="sga-live-dot" aria-hidden="true"></span>Checkpoints · Live AI</span>
-            <a class="home-bento-arrow" href="/travel.html">Open →</a>
+        <div class="home-bento-head">
+          <div class="home-bento-id">
+            <span class="sga-icon-badge is-indigo" aria-hidden="true">{ic_cam}</span>
+            <div>
+              <span class="home-bento-kicker"><span class="sga-live-dot" aria-hidden="true"></span>Checkpoints · Live AI</span>
+              <h2 class="home-bento-title"><a href="/travel.html">Woodlands &amp; Tuas to JB</a></h2>
+            </div>
           </div>
-          <h2 class="home-bento-title"><a href="/travel.html">Woodlands &amp; Tuas to JB</a></h2>
+          <a class="home-bento-arrow" href="/travel.html">Open →</a>
         </div>
         <div class="home-bento-cp-rows">
           <div class="home-bento-cp-row"><strong>Woodlands</strong><span>{cp_chip("woodlands")}</span></div>
@@ -1335,12 +1345,15 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         </div>
       </article>
       <article class="home-bento-card">
-        <div>
-          <div class="home-bento-top">
-            <span class="home-bento-kicker">Petrol · Hourly</span>
-            <a class="home-bento-arrow" href="/singapore-petrol-prices.html">Compare →</a>
+        <div class="home-bento-head">
+          <div class="home-bento-id">
+            <span class="sga-icon-badge is-amber" aria-hidden="true">{ic_fuel}</span>
+            <div>
+              <span class="home-bento-kicker">Petrol · Hourly</span>
+              <h2 class="home-bento-title"><a href="/singapore-petrol-prices.html">Singapore Petrol Prices</a></h2>
+            </div>
           </div>
-          <h2 class="home-bento-title"><a href="/singapore-petrol-prices.html">Singapore Petrol Prices</a></h2>
+          <a class="home-bento-arrow" href="/singapore-petrol-prices.html">Compare →</a>
         </div>
         <div class="home-bento-stat"><span class="home-bento-big">{petrol_big}</span></div>
         <p class="home-bento-meta">{petrol_meta}</p>
@@ -1350,12 +1363,15 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         </div>
       </article>
       <article class="home-bento-card">
-        <div>
-          <div class="home-bento-top">
-            <span class="home-bento-kicker">COE · {coe_round or "Latest"}</span>
-            <a class="home-bento-arrow" href="/latest-coe-prices.html">Results →</a>
+        <div class="home-bento-head">
+          <div class="home-bento-id">
+            <span class="sga-icon-badge is-violet" aria-hidden="true">{ic_coe}</span>
+            <div>
+              <span class="home-bento-kicker">COE · {coe_round or "Latest"}</span>
+              <h2 class="home-bento-title"><a href="/latest-coe-prices.html">COE Prices &amp; PQP</a></h2>
+            </div>
           </div>
-          <h2 class="home-bento-title"><a href="/latest-coe-prices.html">COE Prices &amp; PQP</a></h2>
+          <a class="home-bento-arrow" href="/latest-coe-prices.html">Results →</a>
         </div>
         <div class="home-bento-stat"><span class="home-bento-big">{coe_big}</span></div>
         <p class="home-bento-meta">{coe_meta}</p>
@@ -1365,12 +1381,15 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         </div>
       </article>
       <article class="home-bento-card">
-        <div>
-          <div class="home-bento-top">
-            <span class="home-bento-kicker">Weather · NEA Live</span>
-            <a class="home-bento-arrow" href="/weather/">Radar →</a>
+        <div class="home-bento-head">
+          <div class="home-bento-id">
+            <span class="sga-icon-badge is-sky" aria-hidden="true">{ic_rain}</span>
+            <div>
+              <span class="home-bento-kicker">Weather · NEA Live</span>
+              <h2 class="home-bento-title"><a href="/weather/">Rain Radar &amp; Haze PSI</a></h2>
+            </div>
           </div>
-          <h2 class="home-bento-title"><a href="/weather/">Rain Radar &amp; Haze PSI</a></h2>
+          <a class="home-bento-arrow" href="/weather/">Radar →</a>
         </div>
         <div class="home-bento-stat"><span class="home-bento-big">{psi_big}</span></div>
         <p class="home-bento-meta">{psi_meta}</p>
@@ -1381,12 +1400,15 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         </div>
       </article>
       <article class="home-bento-card">
-        <div>
-          <div class="home-bento-top">
-            <span class="home-bento-kicker">SG Pools · Latest</span>
-            <a class="home-bento-arrow" href="/4d-results.html">Draws →</a>
+        <div class="home-bento-head">
+          <div class="home-bento-id">
+            <span class="sga-icon-badge is-rose" aria-hidden="true">{ic_pools}</span>
+            <div>
+              <span class="home-bento-kicker">SG Pools · Latest</span>
+              <h2 class="home-bento-title"><a href="/4d-results.html">4D &amp; TOTO Results</a></h2>
+            </div>
           </div>
-          <h2 class="home-bento-title"><a href="/4d-results.html">4D &amp; TOTO Results</a></h2>
+          <a class="home-bento-arrow" href="/4d-results.html">Draws →</a>
         </div>
         <div class="home-bento-stat"><span class="home-bento-big">{fd_first}</span></div>
         <p class="home-bento-meta">{pools_meta}</p>
@@ -1396,12 +1418,15 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         </div>
       </article>
       <article class="home-bento-card">
-        <div>
-          <div class="home-bento-top">
-            <span class="home-bento-kicker">Driving &amp; Housing</span>
-            <a class="home-bento-arrow" href="/parking.html">Search →</a>
+        <div class="home-bento-head">
+          <div class="home-bento-id">
+            <span class="sga-icon-badge is-emerald" aria-hidden="true">{ic_park}</span>
+            <div>
+              <span class="home-bento-kicker">Driving &amp; Housing</span>
+              <h2 class="home-bento-title"><a href="/parking.html">Parking, Speed Cams &amp; BTO</a></h2>
+            </div>
           </div>
-          <h2 class="home-bento-title"><a href="/parking.html">Parking, Speed Cams &amp; BTO</a></h2>
+          <a class="home-bento-arrow" href="/parking.html">Search →</a>
         </div>
         <div class="home-bento-stat"><span class="home-bento-big">3,498+</span><span class="home-bento-meta">carparks · {cameras_count} cams</span></div>
         <p class="home-bento-meta">{bto_note}</p>
