@@ -10672,7 +10672,67 @@ button.button:not(.button-secondary):not(.refresh-btn),
   background: rgba(255, 255, 255, 0.07);
 }
 
+/* Multilingual-safe header layout: zero collision in EN, 中文, BM & தமிழ் at all widths */
+.site-header .header-inner {
+  width: min(1320px, calc(100% - 32px));
+  gap: 10px 14px;
+  padding: 6px 0;
+}
+
+.site-header .brand {
+  flex: 0 0 auto;
+}
+
+.site-header .brand small {
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-header .primary-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 3px;
+  overflow: visible;
+}
+
+.site-header .primary-nav summary,
+.site-header .primary-nav > a {
+  padding: 6px 9px;
+  font-size: 0.82rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.site-header .sga-lang-wrap,
+.site-header .sga-fb-trigger,
+.site-header .theme-control {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 1280px) {
+  .site-header .brand small {
+    display: none;
+  }
+  .site-header .sga-fb-trigger-label {
+    display: none;
+  }
+  .site-header .sga-fb-trigger {
+    padding: 0 9px !important;
+  }
+}
+
 @media (max-width: 720px) {
+  .site-header .primary-nav {
+    display: none !important;
+  }
   .sga-lang-btn {
     height: 32px;
     padding: 0 8px;
