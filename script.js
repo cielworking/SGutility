@@ -2226,7 +2226,14 @@ function renderGlance() {
   document.querySelectorAll("[data-density]").forEach(node => {
     const group = checkpointTraffic[node.dataset.density];
     const level = summarizeCheckpoint(group).jbLevel;
-    node.textContent = level === "Unavailable" ? "Check cameras" : level + " · " + shortClockSgt(new Date(group.oldest).toISOString());
+    node.classList.remove("is-low", "is-medium", "is-heavy");
+    if (level === "Low" || level === "Medium" || level === "Heavy") {
+      node.classList.add("is-" + level.toLowerCase());
+      node.textContent = level;
+      if (group?.oldest) node.title = "Updated " + shortClockSgt(new Date(group.oldest).toISOString()) + " SGT";
+    } else if (!node.textContent.trim() || node.textContent.trim() === "Check cameras") {
+      node.textContent = "Check cams";
+    }
   });
   if (!document.querySelector("[data-glance]")) return;
   const wSum = summarizeCheckpoint(checkpointTraffic?.woodlands);

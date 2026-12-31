@@ -1246,8 +1246,8 @@ def render_speed_cameras_directory(cameras_data):
     )
 
 
-def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_count=100):
-    # Cheapest petrol 95 & 92 & diesel
+def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_count=100, crossing_eta=None):
+    # Cheapest petrol 95 & 98
     cheapest_95 = None
     cheapest_95_brand = ""
     cheapest_98 = None
@@ -1259,110 +1259,156 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         v98 = parse_number(b.get("ron98"))
         if v98 is not None and (cheapest_98 is None or v98 < cheapest_98):
             cheapest_98 = v98
-    petrol_line = (
-        f"RON 95 from <strong>${cheapest_95:.2f}/L</strong> ({html.escape(cheapest_95_brand)})"
-        + (f" · RON 98 from <strong>${cheapest_98:.2f}/L</strong>" if cheapest_98 is not None else "")
+    petrol_big = f"${cheapest_95:.2f}/L" if cheapest_95 is not None else "Live rates"
+    petrol_meta = (
+        f"RON 95 · {html.escape(cheapest_95_brand)}"
+        + (f" · RON 98 from ${cheapest_98:.2f}" if cheapest_98 is not None else "")
         if cheapest_95 is not None
-        else "Live Shell, Esso, SPC, Caltex, Sinopec &amp; Smart Energy rates"
+        else "Compare Shell, Esso, SPC, Caltex &amp; Sinopec"
     )
 
-    # Latest COE Cat A & B
+    # Latest COE Cat A, B, D
     coe_latest = {item.get("category"): item for item in (coe or {}).get("latest", [])}
     cat_a = coe_latest.get("Category A") or {}
     cat_b = coe_latest.get("Category B") or {}
     cat_d = coe_latest.get("Category D") or {}
-    coe_line = (
-        f"Cat A <strong>{money(cat_a.get('premium', 0))}</strong> · Cat B <strong>{money(cat_b.get('premium', 0))}</strong> · Cat D <strong>{money(cat_d.get('premium', 0))}</strong>"
+    coe_big = money(cat_a.get("premium", 0)) if cat_a else "Latest COE"
+    coe_meta = (
+        f"Cat A · Cat B {money(cat_b.get('premium', 0))} · Cat D {money(cat_d.get('premium', 0))}"
         if cat_a and cat_b
-        else "Latest LTA COE Cat A–E bidding premiums"
+        else "Latest LTA Cat A–E bidding results"
     )
     coe_round = html.escape(f"{(coe or {}).get('latest_month', '')} {(coe or {}).get('latest_bidding_label', '')}".strip())
 
     # BTO towns
     towns = sorted({str(p.get("town") or "") for p in (bto or {}).get("projects", []) if p.get("town")})
     bto_count = len((bto or {}).get("projects", []))
-    bto_line = (
-        f"<strong>{bto_count} upcoming projects</strong> across {html.escape(', '.join(towns))}"
-        if towns
-        else "Track upcoming HDB BTO launches and mortgage eligibility"
-    )
+    bto_note = f"{bto_count} BTO launches ({html.escape(', '.join(towns[:3]))})" if towns else "Upcoming BTO launches"
 
     # Weather PSI
     sg_psi = (((weather or {}).get("sg_psi") or {}).get("data") or {}).get("readings", {}).get("psi_twenty_four_hourly") or {}
     psi_vals = [v for v in sg_psi.values() if isinstance(v, (int, float))]
-    psi_summary = f"24-hr PSI <strong>{min(psi_vals)}–{max(psi_vals)}</strong> ({psi_band(max(psi_vals))})" if psi_vals else "Live NEA rain radar &amp; 24-hr PSI"
+    psi_big = f"PSI {min(psi_vals)}–{max(psi_vals)}" if psi_vals else "Rain Radar"
+    psi_meta = f"{psi_band(max(psi_vals))} air · Live SG &amp; MY 2-hr rain map" if psi_vals else "Live NEA rain radar &amp; 24-hr PSI"
 
     # 4D / TOTO
     four_d = (pools or {}).get("four_d") or {}
     toto = (pools or {}).get("toto") or {}
-    next_jack = str(toto.get("next_jackpot") or "").strip()
-    pools_line = (
-        f"4D 1st: <strong>{html.escape(str(four_d.get('first_prize', '—')))}</strong>"
-        + (f" ({html.escape(str(four_d.get('draw_date', '')))})" if four_d.get("draw_date") else "")
-        + (f" · TOTO Draw {html.escape(str(toto.get('draw_no', '')))}" if toto.get("draw_no") else "")
-        + (f" · Next Jackpot: <strong>{html.escape(next_jack)}</strong>" if next_jack else "")
+    fd_first = html.escape(str(four_d.get("first_prize") or "—"))
+    fd_date = html.escape(str(four_d.get("draw_date") or ""))
+    next_jack = html.escape(str(toto.get("next_jackpot") or "").strip())
+    pools_meta = (
+        (f"4D 1st ({fd_date})" if fd_date else "4D 1st prize")
+        + (f" · TOTO Next: {next_jack}" if next_jack else "")
     )
 
-    return f"""<div class="home-utility-grid">
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Checkpoints · Live AI Cameras</span>
-        <h2><a href="/travel.html">Woodlands &amp; Tuas Checkpoint Traffic</a></h2>
-        <p>Towards JB · Woodlands: <strong data-density="woodlands">Check cameras</strong> · Tuas: <strong data-density="tuas">Check cameras</strong>. Compare the latest available LTA camera views.</p>
-        <div class="home-utility-links">
+    # Checkpoints live JB status + optional ETA
+    routes = (crossing_eta or {}).get("routes") or {}
+    def cp_chip(key):
+        loc = (traffic or {}).get(key) or {}
+        lv = loc.get("towards_jb_status")
+        slug = {"Low": "is-low", "Medium": "is-medium", "Heavy": "is-heavy"}.get(lv, "")
+        label = lv if slug else "Check cams"
+        eta_item = routes.get(f"{key}_to_jb") or {}
+        eta_m = eta_item.get("minutes")
+        eta_str = f" · ~{int(round(eta_m))}m" if isinstance(eta_m, (int, float)) and eta_m > 0 else ""
+        pill_cls = f"ai-status-pill {slug}" if slug else "ai-status-pill"
+        return f'<span class="{pill_cls}" data-density="{key}">{html.escape(label)}</span><span class="home-bento-meta">{eta_str}</span>'
+
+    return f"""<div class="home-bento-grid">
+      <article class="home-bento-card is-featured">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker"><span class="sga-live-dot" aria-hidden="true"></span>Checkpoints · Live AI</span>
+            <a class="home-bento-arrow" href="/travel.html">Open →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/travel.html">Woodlands &amp; Tuas to JB</a></h2>
+        </div>
+        <div class="home-bento-cp-rows">
+          <div class="home-bento-cp-row"><strong>Woodlands</strong><span>{cp_chip("woodlands")}</span></div>
+          <div class="home-bento-cp-row"><strong>Tuas</strong><span>{cp_chip("tuas")}</span></div>
+        </div>
+        <div class="home-bento-links">
           <a href="/woodlands-checkpoint.html">Woodlands Cams</a>
           <a href="/tuas-checkpoint.html">Tuas Cams</a>
-          <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Train to JB</a>
+          <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Train</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Fuel · Updated Hourly</span>
-        <h2><a href="/singapore-petrol-prices.html">Singapore Petrol Prices Today</a></h2>
-        <p>{petrol_line}. Compare Shell, Esso, SPC, Caltex, Sinopec &amp; Smart Energy pump prices and net rates after credit card rebates.</p>
-        <div class="home-utility-links">
-          <a href="/singapore-petrol-prices.html">Live Pump Prices</a>
-          <a href="/petrol-discount-calculator.html">Card Discount Calculator</a>
-          <a href="/guides/best-credit-cards-for-petrol-singapore.html">Best Petrol Cards</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">Petrol · Hourly</span>
+            <a class="home-bento-arrow" href="/singapore-petrol-prices.html">Compare →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/singapore-petrol-prices.html">Singapore Petrol Prices</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">{petrol_big}</span></div>
+        <p class="home-bento-meta">{petrol_meta}</p>
+        <div class="home-bento-links">
+          <a href="/singapore-petrol-prices.html">Pump Prices</a>
+          <a href="/petrol-discount-calculator.html">Card Calc</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Motoring · {coe_round or "Latest Bidding"}</span>
-        <h2><a href="/latest-coe-prices.html">Latest COE Prices &amp; PQP</a></h2>
-        <p>{coe_line}. Track LTA bidding results, quota movements, COE renewal PQP, and monthly car loan repayments.</p>
-        <div class="home-utility-links">
-          <a href="/latest-coe-prices.html">COE Results</a>
-          <a href="/coe-calculator.html">COE &amp; Loan Calculator</a>
-          <a href="/guides/when-is-next-coe-bidding.html">Next Bidding Dates</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">COE · {coe_round or "Latest"}</span>
+            <a class="home-bento-arrow" href="/latest-coe-prices.html">Results →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/latest-coe-prices.html">COE Prices &amp; PQP</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">{coe_big}</span></div>
+        <p class="home-bento-meta">{coe_meta}</p>
+        <div class="home-bento-links">
+          <a href="/latest-coe-prices.html">Cat A–E</a>
+          <a href="/coe-calculator.html">Loan Calc</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Housing · HDB Flat Portal</span>
-        <h2><a href="/housing.html">Upcoming HDB BTO Launches</a></h2>
-        <p>{bto_line}. Plan your HFE letter deadline, application rates, and monthly MSR mortgage budget in one hub.</p>
-        <div class="home-utility-links">
-          <a href="/bto-launches.html">BTO Projects</a>
-          <a href="/bto-mortgage-calculator.html">Mortgage &amp; MSR Calc</a>
-          <a href="/guides/feb-2027-bto-hfe-letter-deadline.html">Feb 2027 HFE Guide</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">Weather · NEA Live</span>
+            <a class="home-bento-arrow" href="/weather/">Radar →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/weather/">Rain Radar &amp; Haze PSI</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">{psi_big}</span></div>
+        <p class="home-bento-meta">{psi_meta}</p>
+        <div class="home-bento-links">
+          <a href="/singapore/rain-forecast/">SG Rain</a>
+          <a href="/malaysia/rain-forecast/">MY Rain</a>
+          <a href="/singapore/haze/">Haze PSI</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Driving · Islandwide Maps</span>
-        <h2><a href="/parking.html">SG Parking &amp; Speed Cameras</a></h2>
-        <p>Search <strong>3,490+ HDB &amp; mall carparks</strong> with live car &amp; bike lots, 9% GST commercial rates, and all <strong>{cameras_count} official SPF speed cameras</strong>.</p>
-        <div class="home-utility-links">
-          <a href="/parking.html">Live SG Parking</a>
-          <a href="/speed-cameras.html">SPF Speed Camera Map</a>
-          <a href="/guides/how-to-check-erp-rates-singapore.html">ERP Rates Guide</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">SG Pools · Latest</span>
+            <a class="home-bento-arrow" href="/4d-results.html">Draws →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/4d-results.html">4D &amp; TOTO Results</a></h2>
         </div>
-      </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Weather &amp; Daily Results</span>
-        <h2><a href="/weather/">Rain Radar, PSI Haze &amp; 4D/TOTO</a></h2>
-        <p>{psi_summary} across Singapore, live 2-hour rain forecasts for SG &amp; Malaysia, plus latest Singapore Pools draws ({pools_line}).</p>
-        <div class="home-utility-links">
-          <a href="/weather/">SG Rain Radar</a>
-          <a href="/singapore/haze/">SG Haze &amp; PSI</a>
+        <div class="home-bento-stat"><span class="home-bento-big">{fd_first}</span></div>
+        <p class="home-bento-meta">{pools_meta}</p>
+        <div class="home-bento-links">
           <a href="/4d-results.html">4D Results</a>
           <a href="/toto-results.html">TOTO Results</a>
+        </div>
+      </article>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">Driving &amp; Housing</span>
+            <a class="home-bento-arrow" href="/parking.html">Search →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/parking.html">Parking, Speed Cams &amp; BTO</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">3,498+</span><span class="home-bento-meta">carparks · {cameras_count} cams</span></div>
+        <p class="home-bento-meta">{bto_note}</p>
+        <div class="home-bento-links">
+          <a href="/parking.html">Parking</a>
+          <a href="/speed-cameras.html">Speed Cams</a>
+          <a href="/housing.html">BTO Hub</a>
         </div>
       </article>
     </div>"""
@@ -1925,7 +1971,16 @@ def main():
     replace_static_block(
         "index.html",
         "HOME-SNAPSHOT",
-        render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_count=cameras_count),
+        render_home_snapshot(
+            traffic,
+            petrol,
+            coe,
+            bto,
+            weather,
+            pools,
+            cameras_count=cameras_count,
+            crossing_eta=crossing_eta,
+        ),
     )
     if (ROOT / "visit-singapore.html").exists():
         replace_static_block(

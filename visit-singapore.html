@@ -25,7 +25,7 @@
   <script>
 (function(){try{var m=localStorage.getItem("sga-theme-mode");if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.setAttribute("data-theme-mode",m);}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode","system");}})();
 </script>
-<link rel="stylesheet" href="/style.css?v=43">
+<link rel="stylesheet" href="/style.css?v=44">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -77,7 +77,7 @@
   ]
 }
   </script>
-<script src="/theme.js?v=3" defer></script>
+<script src="/theme.js?v=4" defer></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script>
   <script src="/analytics.js"></script>
   <style>
@@ -158,9 +158,9 @@
     <section class="page-hero">
       <div class="page-hero-main">
         <div>
-          <p class="eyebrow">Visitor Utility &amp; Pocket Guide</p>
-          <h1>Visit Singapore: Travel Pocket Guide &amp; Utilities</h1>
-          <p>Everything you need for your Singapore trip in clean, scannable pocket cards: top attractions with nearest MRTs, district hotel guides, contactless SimplyGo transport, and instant tax/currency tools.</p>
+          <p class="eyebrow">Visitor Pocket Hub</p>
+          <h1>Visit Singapore Guide</h1>
+          <p>Top sights, nearest MRTs, hotels, hawker food, currency &amp; GST tools in one glance.</p>
         </div>
       </div>
     </section>
@@ -231,9 +231,18 @@
 <!-- STATIC:VISIT-LIVE:END -->
       </section>
 
-      <!-- What's On in Singapore (Auto-Updated) -->
-      <div class="sga-card-pair">
-<section class="surface-card" aria-labelledby="whats-on-title">
+      <!-- Tabbed Pocket Guide (1-Glance -> Tap for More) -->
+      <div data-hub-tabs>
+        <div class="sga-hub-tabs-bar" role="tablist" aria-label="Visit Singapore sections">
+          <button type="button" class="sga-tab-btn" role="tab" data-tab-target="sights" aria-selected="true">Top Sights</button>
+          <button type="button" class="sga-tab-btn" role="tab" data-tab-target="stay" aria-selected="false" tabindex="-1">Where to Stay</button>
+          <button type="button" class="sga-tab-btn" role="tab" data-tab-target="food" aria-selected="false" tabindex="-1">Hawker Food</button>
+          <button type="button" class="sga-tab-btn" role="tab" data-tab-target="plan" aria-selected="false" tabindex="-1">3-Day Plan &amp; Tips</button>
+          <button type="button" class="sga-tab-btn" role="tab" data-tab-target="events" aria-selected="false" tabindex="-1">What's On</button>
+        </div>
+
+        <!-- What's On in Singapore (Auto-Updated) -->
+        <section class="surface-card sga-hub-tabpanel" role="tabpanel" data-tab-panel="events" hidden aria-labelledby="whats-on-title">
         <p class="eyebrow">Live Event &amp; Deal Radar</p>
         <h2 id="whats-on-title">What's On in Singapore: Concerts, Events &amp; Sales</h2>
         <!-- STATIC:VISIT-EVENTS:START -->
@@ -242,7 +251,7 @@
       </section>
 
       <!-- Top Sights -->
-      <section class="surface-card" aria-labelledby="top-sights-title">
+      <section class="surface-card sga-hub-tabpanel" role="tabpanel" data-tab-panel="sights" aria-labelledby="top-sights-title">
         <p class="eyebrow">Top Places to Go</p>
         <h2 id="top-sights-title">Essential Singapore Attractions</h2>
         <p>Short pocket breakdown with nearest MRT stations, admission status, and local timing tips:</p>
@@ -333,11 +342,9 @@
           </div>
         </div>
       </section>
-</div>
 
       <!-- Where to Stay -->
-      <div class="sga-card-pair">
-<section class="surface-card" aria-labelledby="where-to-stay-title">
+      <section class="surface-card sga-hub-tabpanel" role="tabpanel" data-tab-panel="stay" hidden aria-labelledby="where-to-stay-title">
         <p class="eyebrow">Hotel &amp; District Guide</p>
         <h2 id="where-to-stay-title">Where to Stay in Singapore: Best Neighborhoods</h2>
         <div style="overflow-x:auto;">
@@ -393,7 +400,7 @@
       </section>
 
       <!-- Hawker Food Cheat Sheet -->
-      <section class="surface-card" aria-labelledby="hawker-title">
+      <section class="surface-card sga-hub-tabpanel" role="tabpanel" data-tab-panel="food" hidden aria-labelledby="hawker-title">
         <p class="eyebrow">Local Food Guide</p>
         <h2 id="hawker-title">Must-Try Singapore Hawker Dishes &amp; Prices</h2>
         <div style="overflow-x:auto;">
@@ -440,11 +447,10 @@
           </table>
         </div>
       </section>
-</div>
 
-      <!-- 10-Second Tourist Essentials -->
-      <div class="sga-card-pair">
-<section class="surface-card" aria-labelledby="essentials-title">
+      <!-- 3-Day Plan & 10-Second Essentials -->
+      <div class="sga-hub-tabpanel" role="tabpanel" data-tab-panel="plan" hidden>
+      <section class="surface-card" style="margin-bottom:14px;" aria-labelledby="essentials-title">
         <p class="eyebrow">Good to Know</p>
         <h2 id="essentials-title">10-Second Singapore Tourist Essentials</h2>
         <div class="essentials-grid">
@@ -511,7 +517,8 @@
 
         <nav class="seo-related" aria-label="Tourist Utilities"><strong>Essential Tools:</strong> <a href="/sgd-currency-converter.html">SGD Currency Converter</a><a href="/singapore-gst-refund-calculator.html">GST Tourist Refund Calculator</a><a href="/guides/sg-arrival-card-entry-guide.html">SG Arrival Card (SGAC) Entry Guide</a><a href="/woodlands-checkpoint.html">Woodlands Causeway Cameras (JB Day Trip)</a></nav>
       </section>
-</div>
+      </div>
+      </div>
     </div>
   </main>
 
@@ -532,7 +539,7 @@
       </nav>
     </div>
   </footer>
-  <script src="/script.js?v=22" defer></script>
+  <script src="/script.js?v=density6-skew3m" defer></script>
   <nav class="mobile-tabbar" aria-label="Mobile quick navigation"><a class="tabbar-item" href="/"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Home</span></a><a class="tabbar-item" href="/travel.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span>Travel</span></a><a class="tabbar-item" href="/parking.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg><span>Parking</span></a><a class="tabbar-item" href="/weather/"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg><span>Weather</span></a><details class="tabbar-more"><summary class="tabbar-item" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg><span>More</span></summary><div class="tabbar-sheet" id="tabbar-more-sheet"><p class="tabbar-sheet-title">More on SG Alerts</p><div class="tabbar-sheet-links"><a href="/visit-singapore.html" aria-current="page">Visit Singapore</a><a href="/singapore-petrol-prices.html">Petrol prices</a><a href="/latest-coe-prices.html">COE prices</a><a href="/housing.html">Housing &amp; BTO</a><a href="/singapore-fixed-deposit-rates.html">Fixed Deposits</a><a href="/speed-cameras.html">Speed Cameras</a><a href="/guides/">All Guides</a><a href="/news.html">SG News</a><a href="/4d-results.html">4D results</a><a href="/toto-results.html">TOTO results</a><a href="/sgd-currency-converter.html">SGD Converter</a><a href="/singapore-gst-refund-calculator.html">GST Refund</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></div></div></details></nav>
 </body>
 </html>

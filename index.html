@@ -30,7 +30,7 @@
   <script>
 (function(){try{var m=localStorage.getItem("sga-theme-mode");if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.setAttribute("data-theme-mode",m);}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode","system");}})();
 </script>
-  <link rel="stylesheet" href="style.css?v=43" />
+  <link rel="stylesheet" href="style.css?v=44" />
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-FXKD1E3N5Z"></script>
   <script src="/analytics.js"></script>
@@ -44,7 +44,7 @@
     "url": "https://sgalerts.com/"
   }
   </script>
-  <script src="/theme.js?v=3" defer></script>
+  <script src="/theme.js?v=4" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -108,79 +108,115 @@
   <main id="main-content" class="dashboard">
     <div class="content-grid">
       <section class="surface-card wide-card" aria-labelledby="dashboard-title">
-        <div class="dayboard">
-          <div><h1 id="dashboard-title">Singapore today</h1>
-          <p>Check traffic, prices and weather before you head out.</p></div>
-          <nav aria-label="Quick access">
-            <a href="/travel.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7h12v11H3z M15 11l6-3v9l-6-3 M6 4h6"/></svg>Checkpoints</a>
-            <a href="/singapore-petrol-prices.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 21h12 M5 21V4h8v17 M5 10h8 M13 13h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4 M18 5v4h3"/></svg>Petrol</a>
-            <a href="/latest-coe-prices.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20h18 M5 16v-4 M12 16V8 M19 16V4"/></svg>COE</a>
-            <a href="/parking.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3h16v18H4z M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>Parking</a>
-            <a href="/weather/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 15a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7H6 M8 18l-1 2 M13 18l-1 2 M18 18l-1 2"/></svg>Weather</a>
-            <a href="/housing.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 11 12 3l10 8 M5 9v12h5v-7h4v7h5V9"/></svg>Housing</a>
+        <div class="home-hero-bar">
+          <div class="home-hero-copy">
+            <h1 id="dashboard-title"><span class="sga-live-dot" aria-hidden="true"></span>Singapore live</h1>
+            <p>Checkpoints, fuel, weather, COE &amp; results at one glance.</p>
+          </div>
+          <nav class="home-quick-pills" aria-label="Quick access">
+            <a class="is-primary" href="/travel.html">Checkpoints →</a>
+            <a href="/parking.html">Parking</a>
+            <a href="/weather/">Rain Radar</a>
+            <a href="/singapore-petrol-prices.html">Petrol</a>
+            <a href="/latest-coe-prices.html">COE</a>
+            <a href="/4d-results.html">4D / TOTO</a>
           </nav>
         </div>
         <!-- STATIC:HOME-SNAPSHOT:START -->
-<div class="home-utility-grid">
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Checkpoints · Live AI Cameras</span>
-        <h2><a href="/travel.html">Woodlands &amp; Tuas Checkpoint Traffic</a></h2>
-        <p>Towards JB · Woodlands: <strong data-density="woodlands">Check cameras</strong> · Tuas: <strong data-density="tuas">Check cameras</strong>. Compare the latest available LTA camera views.</p>
-        <div class="home-utility-links">
+<div class="home-bento-grid">
+      <article class="home-bento-card is-featured">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker"><span class="sga-live-dot" aria-hidden="true"></span>Checkpoints · Live AI</span>
+            <a class="home-bento-arrow" href="/travel.html">Open →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/travel.html">Woodlands &amp; Tuas to JB</a></h2>
+        </div>
+        <div class="home-bento-cp-rows">
+          <div class="home-bento-cp-row"><strong>Woodlands</strong><span><span class="ai-status-pill" data-density="woodlands">Check cams</span><span class="home-bento-meta"> · ~42m</span></span></div>
+          <div class="home-bento-cp-row"><strong>Tuas</strong><span><span class="ai-status-pill" data-density="tuas">Check cams</span><span class="home-bento-meta"> · ~18m</span></span></div>
+        </div>
+        <div class="home-bento-links">
           <a href="/woodlands-checkpoint.html">Woodlands Cams</a>
           <a href="/tuas-checkpoint.html">Tuas Cams</a>
-          <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Train to JB</a>
+          <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Train</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Fuel · Updated Hourly</span>
-        <h2><a href="/singapore-petrol-prices.html">Singapore Petrol Prices Today</a></h2>
-        <p>RON 95 from <strong>$3.50/L</strong> (Smart Energy) · RON 98 from <strong>$3.99/L</strong>. Compare Shell, Esso, SPC, Caltex, Sinopec &amp; Smart Energy pump prices and net rates after credit card rebates.</p>
-        <div class="home-utility-links">
-          <a href="/singapore-petrol-prices.html">Live Pump Prices</a>
-          <a href="/petrol-discount-calculator.html">Card Discount Calculator</a>
-          <a href="/guides/best-credit-cards-for-petrol-singapore.html">Best Petrol Cards</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">Petrol · Hourly</span>
+            <a class="home-bento-arrow" href="/singapore-petrol-prices.html">Compare →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/singapore-petrol-prices.html">Singapore Petrol Prices</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">$3.50/L</span></div>
+        <p class="home-bento-meta">RON 95 · Smart Energy · RON 98 from $3.99</p>
+        <div class="home-bento-links">
+          <a href="/singapore-petrol-prices.html">Pump Prices</a>
+          <a href="/petrol-discount-calculator.html">Card Calc</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Motoring · 2026-12 2nd Bidding Exercise</span>
-        <h2><a href="/latest-coe-prices.html">Latest COE Prices &amp; PQP</a></h2>
-        <p>Cat A <strong>$115,001</strong> · Cat B <strong>$90,001</strong> · Cat D <strong>$10,801</strong>. Track LTA bidding results, quota movements, COE renewal PQP, and monthly car loan repayments.</p>
-        <div class="home-utility-links">
-          <a href="/latest-coe-prices.html">COE Results</a>
-          <a href="/coe-calculator.html">COE &amp; Loan Calculator</a>
-          <a href="/guides/when-is-next-coe-bidding.html">Next Bidding Dates</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">COE · 2026-12 2nd Bidding Exercise</span>
+            <a class="home-bento-arrow" href="/latest-coe-prices.html">Results →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/latest-coe-prices.html">COE Prices &amp; PQP</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">$115,001</span></div>
+        <p class="home-bento-meta">Cat A · Cat B $90,001 · Cat D $10,801</p>
+        <div class="home-bento-links">
+          <a href="/latest-coe-prices.html">Cat A–E</a>
+          <a href="/coe-calculator.html">Loan Calc</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Housing · HDB Flat Portal</span>
-        <h2><a href="/housing.html">Upcoming HDB BTO Launches</a></h2>
-        <p><strong>5 upcoming projects</strong> across Bishan, Tampines, Tengah, Toa Payoh. Plan your HFE letter deadline, application rates, and monthly MSR mortgage budget in one hub.</p>
-        <div class="home-utility-links">
-          <a href="/bto-launches.html">BTO Projects</a>
-          <a href="/bto-mortgage-calculator.html">Mortgage &amp; MSR Calc</a>
-          <a href="/guides/feb-2027-bto-hfe-letter-deadline.html">Feb 2027 HFE Guide</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">Weather · NEA Live</span>
+            <a class="home-bento-arrow" href="/weather/">Radar →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/weather/">Rain Radar &amp; Haze PSI</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">PSI 30–42</span></div>
+        <p class="home-bento-meta">Good air · Live SG &amp; MY 2-hr rain map</p>
+        <div class="home-bento-links">
+          <a href="/singapore/rain-forecast/">SG Rain</a>
+          <a href="/malaysia/rain-forecast/">MY Rain</a>
+          <a href="/singapore/haze/">Haze PSI</a>
         </div>
       </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Driving · Islandwide Maps</span>
-        <h2><a href="/parking.html">SG Parking &amp; Speed Cameras</a></h2>
-        <p>Search <strong>3,490+ HDB &amp; mall carparks</strong> with live car &amp; bike lots, 9% GST commercial rates, and all <strong>100 official SPF speed cameras</strong>.</p>
-        <div class="home-utility-links">
-          <a href="/parking.html">Live SG Parking</a>
-          <a href="/speed-cameras.html">SPF Speed Camera Map</a>
-          <a href="/guides/how-to-check-erp-rates-singapore.html">ERP Rates Guide</a>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">SG Pools · Latest</span>
+            <a class="home-bento-arrow" href="/4d-results.html">Draws →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/4d-results.html">4D &amp; TOTO Results</a></h2>
         </div>
-      </article>
-      <article class="home-utility-card">
-        <span class="home-utility-kicker">Weather &amp; Daily Results</span>
-        <h2><a href="/weather/">Rain Radar, PSI Haze &amp; 4D/TOTO</a></h2>
-        <p>24-hr PSI <strong>30–42</strong> (Good) across Singapore, live 2-hour rain forecasts for SG &amp; Malaysia, plus latest Singapore Pools draws (4D 1st: <strong>9167</strong> (Wed, 30 Dec 2026) · TOTO Draw 4247 · Next Jackpot: <strong>$5,000,000 est</strong>).</p>
-        <div class="home-utility-links">
-          <a href="/weather/">SG Rain Radar</a>
-          <a href="/singapore/haze/">SG Haze &amp; PSI</a>
+        <div class="home-bento-stat"><span class="home-bento-big">9167</span></div>
+        <p class="home-bento-meta">4D 1st (Wed, 30 Dec 2026) · TOTO Next: $5,000,000 est</p>
+        <div class="home-bento-links">
           <a href="/4d-results.html">4D Results</a>
           <a href="/toto-results.html">TOTO Results</a>
+        </div>
+      </article>
+      <article class="home-bento-card">
+        <div>
+          <div class="home-bento-top">
+            <span class="home-bento-kicker">Driving &amp; Housing</span>
+            <a class="home-bento-arrow" href="/parking.html">Search →</a>
+          </div>
+          <h2 class="home-bento-title"><a href="/parking.html">Parking, Speed Cams &amp; BTO</a></h2>
+        </div>
+        <div class="home-bento-stat"><span class="home-bento-big">3,498+</span><span class="home-bento-meta">carparks · 100 cams</span></div>
+        <p class="home-bento-meta">5 BTO launches (Bishan, Tampines, Tengah)</p>
+        <div class="home-bento-links">
+          <a href="/parking.html">Parking</a>
+          <a href="/speed-cameras.html">Speed Cams</a>
+          <a href="/housing.html">BTO Hub</a>
         </div>
       </article>
     </div>
@@ -191,45 +227,20 @@
         <div class="section-header section-header-row">
           <div class="section-title">
             <div>
-              <p class="eyebrow">Interactive Calculators &amp; Visitor Tools</p>
-              <h2 id="home-guides-heading" style="margin:0; font-size:1.2rem;">Featured Singapore Calculators &amp; Hubs</h2>
+              <h2 id="home-guides-heading" style="margin:0; font-size:1.08rem;">Calculators &amp; Quick Tools</h2>
             </div>
           </div>
-          <a class="detail-link" href="/guides/">Browse all guides →</a>
+          <a class="detail-link" href="/guides/">All guides →</a>
         </div>
-        <div class="home-guides-grid">
-          <a class="home-guide-link" href="/visit-singapore.html">
-            <strong>Visit Singapore: Tourist Pocket Guide &amp; Hub</strong>
-            <span>Top attractions, nearest MRTs, district hotel guide &amp; 3-day itinerary.</span>
-          </a>
-          <a class="home-guide-link" href="/sgd-currency-converter.html">
-            <strong>Singapore Dollar (SGD) Currency Converter</strong>
-            <span>Live mid-market rates, MYR/USD cheat sheets &amp; money changer tips.</span>
-          </a>
-          <a class="home-guide-link" href="/singapore-gst-refund-calculator.html">
-            <strong>Singapore 9% GST Tourist Refund Calculator</strong>
-            <span>Estimate Changi Airport eTRS cash &amp; card payouts after service fees.</span>
-          </a>
-          <a class="home-guide-link" href="/petrol-discount-calculator.html">
-            <strong>Petrol Credit Card Discount Calculator</strong>
-            <span>Compare net $/L across Shell, Esso, SPC, Caltex, Sinopec &amp; Smart Energy.</span>
-          </a>
-          <a class="home-guide-link" href="/coe-calculator.html">
-            <strong>COE PQP Renewal &amp; Car Loan Calculator</strong>
-            <span>Estimate 5-year / 10-year COE PQP renewal and monthly repayments.</span>
-          </a>
-          <a class="home-guide-link" href="/bto-mortgage-calculator.html">
-            <strong>HDB BTO Mortgage &amp; MSR Calculator</strong>
-            <span>Calculate HDB loan monthly payments, CPF OA usage &amp; 30% MSR cap.</span>
-          </a>
-          <a class="home-guide-link" href="/singapore-fixed-deposit-rates.html">
-            <strong>Fixed Deposits, 6M T-Bill &amp; SSB Calculator</strong>
-            <span>Live MAS T-Bill &amp; SSB yields vs DBS, OCBC, UOB, CIMB &amp; RHB FDs.</span>
-          </a>
-          <a class="home-guide-link" href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">
-            <strong>KTM Shuttle Tebrau (Woodlands ↔ JB Train)</strong>
-            <span>5-minute Causeway rail times, RM5/SGD 5 booking &amp; backup buses.</span>
-          </a>
+        <div class="home-tools-rail">
+          <a class="sga-tool-pill" href="/visit-singapore.html"><div><strong>Visit Singapore</strong><span>Sights, MRT &amp; 3-day plan</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/sgd-currency-converter.html"><div><strong>SGD Converter</strong><span>Live MYR, USD &amp; JPY</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/singapore-gst-refund-calculator.html"><div><strong>9% GST Refund</strong><span>Changi eTRS payout</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/petrol-discount-calculator.html"><div><strong>Petrol Card Calc</strong><span>Net $/L after rebates</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/coe-calculator.html"><div><strong>COE &amp; Loan Calc</strong><span>PQP &amp; monthly cost</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/bto-mortgage-calculator.html"><div><strong>BTO Mortgage</strong><span>CPF OA &amp; 30% MSR</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/singapore-fixed-deposit-rates.html"><div><strong>FD &amp; 6M T-Bill</strong><span>DBS, OCBC, UOB &amp; SSB</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
+          <a class="sga-tool-pill" href="/speed-cameras.html"><div><strong>Speed Cameras</strong><span>100 official SPF cams</span></div><span class="sga-tool-pill-go" aria-hidden="true">→</span></a>
         </div>
       </section>
 
@@ -295,40 +306,6 @@
           <div class="news-card-footer"><small>CNA Singapore · 2026-12-30 10:08</small></div>
         </article></div>
 <!-- STATIC:NEWS:END -->
-        </div>
-      </section>
-
-      <section class="surface-card wide-card" aria-labelledby="home-tools-heading">
-        <div class="section-header">
-          <div class="section-title">
-            <div>
-              <p class="eyebrow">All SG Alerts Sections</p>
-              <h2 id="home-tools-heading" style="margin:0; font-size:1.15rem;">Quick Links Across Singapore &amp; Malaysia</h2>
-            </div>
-          </div>
-        </div>
-        <div class="hub-links" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
-          <a class="chip" href="/travel.html">SG-JB Travel &amp; Checkpoints</a>
-          <a class="chip" href="/woodlands-checkpoint.html">Woodlands Live Camera</a>
-          <a class="chip" href="/tuas-checkpoint.html">Tuas Live Camera</a>
-          <a class="chip" href="/singapore-petrol-prices.html">Petrol Prices Today</a>
-          <a class="chip" href="/petrol-discount-calculator.html">Petrol Card Calculator</a>
-          <a class="chip" href="/parking.html">SG Parking (Bikes &amp; Cars)</a>
-          <a class="chip" href="/speed-cameras.html">Speed Camera Map</a>
-          <a class="chip" href="/latest-coe-prices.html">Latest COE Prices</a>
-          <a class="chip" href="/coe-calculator.html">COE &amp; Loan Calculator</a>
-          <a class="chip" href="/housing.html">BTO &amp; Housing Hub</a>
-          <a class="chip" href="/bto-launches.html">Upcoming BTO Launches</a>
-          <a class="chip" href="/bto-mortgage-calculator.html">BTO Mortgage Calc</a>
-          <a class="chip" href="/weather/">SG Rain Radar</a>
-          <a class="chip" href="/singapore/rain-forecast/">SG Rain Forecast</a>
-          <a class="chip" href="/malaysia/rain-forecast/">MY Rain Forecast</a>
-          <a class="chip" href="/singapore/haze/">SG Haze &amp; PSI</a>
-          <a class="chip" href="/malaysia/haze/">MY Haze &amp; API</a>
-          <a class="chip" href="/4d-results.html">4D Results</a>
-          <a class="chip" href="/toto-results.html">TOTO Results</a>
-          <a class="chip" href="/news.html">Full News Feed</a>
-          <a class="chip" href="/guides/">All SG Guides</a>
         </div>
       </section>
     </div>

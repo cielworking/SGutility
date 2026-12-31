@@ -144,6 +144,8 @@
     initCompactSeoGuides();
     initAutoExpire();
     initFeedbackWidget();
+    initScrollPolish();
+    initQuickShare();
   }
 
   function initAutoExpire() {
@@ -852,6 +854,131 @@
 
     document.body.appendChild(backdrop);
     textarea.focus();
+  }
+
+  var toastTimer = null;
+  function showToast(message) {
+    if (!document.body || !message) return;
+    var el = document.getElementById("sga-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "sga-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.classList.add("is-open");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () {
+      el.classList.remove("is-open");
+    }, 2400);
+  }
+
+  function initScrollPolish() {
+    if (!document.body || document.getElementById("sga-scroll-progress")) return;
+    var bar = document.createElement("div");
+    bar.id = "sga-scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.appendChild(bar);
+
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var y = window.scrollY || document.documentElement.scrollTop || 0;
+      document.documentElement.classList.toggle("is-scrolled", y > 12);
+      var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (max < 240) {
+        bar.classList.remove("is-visible");
+        return;
+      }
+      var pct = Math.min(1, Math.max(0, y / max));
+      bar.style.transform = "scaleX(" + pct.toFixed(4) + ")";
+      bar.classList.toggle("is-visible", y > 24);
+    }
+    window.addEventListener("scroll", function () {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(update);
+      }
+    }, { passive: true });
+    update();
+  }
+
+  function buildLiveShareText() {
+    var path = window.location.pathname || "/";
+    var url = "https://sgalerts.com" + path;
+    if (/\/(travel|woodlands-checkpoint|tuas-checkpoint)(\.html)?$/i.test(path)) {
+      var lines = ["SG–JB Live Checkpoint Update (SG Alerts)"];
+      [["woodlands", "Woodlands"], ["tuas", "Tuas"]].forEach(function (pair) {
+        var panel = document.querySelector('[data-checkpoint-ai="' + pair[0] + '"]');
+        if (!panel) return;
+        var pills = panel.querySelectorAll(".ai-dir-item");
+        var eta = panel.querySelector('[data-panel-eta="' + pair[0] + '"]');
+        var rain = panel.querySelector('[data-panel-weather="' + pair[0] + '"]');
+        var parts = [];
+        for (var i = 0; i < pills.length; i++) {
+          var t = (pills[i].textContent || "").replace(/\s+/g, " ").trim();
+          if (t) parts.push(t);
+        }
+        var extra = [];
+        if (eta && eta.textContent && eta.textContent.trim() !== "Updating") extra.push("Car " + eta.textContent.trim());
+        if (rain && rain.textContent) extra.push(rain.textContent.trim());
+        if (parts.length) lines.push(pair[1] + ": " + parts.join(" · ") + (extra.length ? " (" + extra.join(" · ") + ")" : ""));
+      });
+      lines.push("Live cameras: " + url);
+      return lines.join("\n");
+    }
+    var h1 = document.querySelector("main h1");
+    var title = h1 ? h1.textContent.trim() : document.title;
+    return title + " — Live on SG Alerts\n" + url;
+  }
+
+  function initQuickShare() {
+    var path = window.location.pathname || "/";
+    var shareable = /\/(travel|woodlands-checkpoint|tuas-checkpoint|4d-results|toto-results|latest-coe-prices|singapore-petrol-prices|parking)(\.html)?$|^\/weather\/?$/i;
+    if (!shareable.test(path)) return;
+
+    var host =
+      document.querySelector("#cp-panel-woodlands .card-actions") ||
+      document.querySelector(".specialist-hero-actions") ||
+      document.querySelector(".page-hero");
+    if (!host || host.querySelector(".sga-share-btn")) return;
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sga-share-btn";
+    btn.setAttribute("aria-label", "Share live update");
+    btn.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>' +
+      '<span>Share</span>';
+
+    btn.addEventListener("click", function () {
+      var text = buildLiveShareText();
+      var url = "https://sgalerts.com" + path;
+      if (navigator.share && window.innerWidth <= 900) {
+        navigator.share({ title: document.title, text: text, url: url }).catch(function () {});
+        return;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).then(function () {
+          showToast("Copied live update — ready to paste in WhatsApp / Telegram!");
+        }).catch(function () {
+          showToast("Link: " + url);
+        });
+      } else {
+        showToast("Link: " + url);
+      }
+    });
+
+    if (host.classList.contains("card-actions") || host.classList.contains("specialist-hero-actions")) {
+      host.insertBefore(btn, host.firstChild);
+    } else {
+      var wrap = document.createElement("div");
+      wrap.className = "specialist-hero-actions";
+      wrap.appendChild(btn);
+      host.appendChild(wrap);
+    }
   }
 
   if (document.readyState === "loading") {
