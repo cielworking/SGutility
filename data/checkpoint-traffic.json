@@ -2,7 +2,7 @@
   "schema": 2,
   "model": "D-FINE-L ONNX (Apache-2.0, road-zone tiled detection)",
   "source_name": "LTA OneMotoring",
-  "last_updated": "2026-12-31T18:01:47.171654+00:00",
+  "last_updated": "2026-12-31T18:03:43.037785+00:00",
   "note": "AI counts visible vehicles on public LTA approach cameras. Actual immigration counter queues inside the complex may differ.",
   "woodlands": {
     "cameras": [
@@ -30,9 +30,7 @@
               0.158,
               0.132,
               0.0
-            ],
-            "change_pp": 1.5,
-            "interval_seconds": 980
+            ]
           },
           "towards_sg": {
             "level": "Low",
@@ -46,9 +44,7 @@
               0.016,
               0.085,
               0.011
-            ],
-            "change_pp": 1.0,
-            "interval_seconds": 980
+            ]
           }
         },
         "counts": {
@@ -86,9 +82,7 @@
               0.305,
               0.463,
               0.398
-            ],
-            "change_pp": -14.8,
-            "interval_seconds": 980
+            ]
           },
           "towards_sg": {
             "level": "Low",
@@ -102,9 +96,7 @@
               0.0,
               0.0,
               0.138
-            ],
-            "change_pp": -3.8,
-            "interval_seconds": 980
+            ]
           }
         },
         "counts": {
@@ -161,9 +153,7 @@
               0.0,
               0.0,
               0.0
-            ],
-            "change_pp": -6.4,
-            "interval_seconds": 979
+            ]
           },
           "towards_jb": {
             "level": "Low",
@@ -177,9 +167,7 @@
               0.0,
               0.0,
               0.0
-            ],
-            "change_pp": 6.4,
-            "interval_seconds": 979
+            ]
           }
         },
         "counts": {
@@ -217,9 +205,7 @@
               0.0,
               0.183,
               0.072
-            ],
-            "change_pp": -4.5,
-            "interval_seconds": 979
+            ]
           }
         },
         "counts": {
