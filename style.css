@@ -10729,14 +10729,24 @@ button.button:not(.button-secondary):not(.refresh-btn),
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
+  .site-header .header-inner {
+    width: calc(100% - 20px);
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .site-header .brand {
+    margin-right: auto;
+    min-width: 0;
+  }
   .site-header .primary-nav {
     display: none !important;
   }
   .sga-lang-btn {
-    height: 32px;
-    padding: 0 8px;
-    font-size: 0.75rem;
+    height: 34px;
+    padding: 0 9px;
+    font-size: 0.76rem;
     gap: 4px;
   }
   .sga-lang-caret {
@@ -10746,7 +10756,11 @@ button.button:not(.button-secondary):not(.refresh-btn),
     display: none;
   }
   .sga-fb-trigger {
-    padding: 0 8px !important;
+    height: 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    justify-content: center;
   }
 }
 

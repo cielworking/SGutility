@@ -28,9 +28,9 @@ class ThemeTests(unittest.TestCase):
             count += 1
             checks = {
                 "theme control": text.count('class="theme-control"'),
-                "theme script": text.count("theme.js?v=6"),
+                "theme script": text.count("theme.js?v=7"),
                 "prepaint initializer": text.count("sga-theme-mode"),
-                "css v48": text.count("style.css?v=48"),
+                "css v48": text.count("style.css?v=49"),
             }
             if any(value != 1 for value in checks.values()):
                 failures.append((str(path.relative_to(ROOT)), checks))
