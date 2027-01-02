@@ -21,7 +21,7 @@ import requests
 
 SGT = timezone(timedelta(hours=8))
 API_URL = os.environ.get(
-    "LANE_REPORTS_API_URL", "https://sgalerts-lane-reports.sgalerts.workers.dev"
+    "LANE_REPORTS_API_URL", "https://sgalerts.com/api/lane-reports"
 ).strip()
 USER_AGENT = "SGAlerts-LaneSync/1.0 (+https://sgalerts.com)"
 MAX_FETCH_LIMIT = 300
