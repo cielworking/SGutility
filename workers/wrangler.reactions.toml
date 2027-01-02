@@ -1,0 +1,9 @@
+name = "sgalerts-reactions"
+main = "sgalerts-reactions.js"
+compatibility_date = "2025-03-01"
+workers_dev = false
+routes = [{ pattern = "sgalerts.com/api/reactions*", zone_name = "sgalerts.com" }]
+
+[[kv_namespaces]]
+binding = "REACTIONS_KV"
+id = "0a0ab74e7188432caf040f4acb2f6161"

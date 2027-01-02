@@ -1,0 +1,9 @@
+name = "sgalerts-feedback"
+main = "sgalerts-feedback.js"
+compatibility_date = "2025-03-01"
+workers_dev = false
+routes = [{ pattern = "sgalerts.com/api/feedback*", zone_name = "sgalerts.com" }]
+
+[[kv_namespaces]]
+binding = "FEEDBACK_KV"
+id = "2fd8e83a8b774005b44c6582050ca388"
