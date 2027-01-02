@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://sgalerts.com; base-uri 'none'; form-action 'none';" />
   <title>SG Alerts — Private Feedback Inbox</title>
   <style>
     :root {
@@ -63,6 +64,7 @@
     <div class="bar">
       <input id="keyInput" type="password" placeholder="Enter FEEDBACK_ADMIN_KEY" autocomplete="off" />
       <button id="loadBtn" class="primary" type="button">Unlock &amp; Load</button>
+      <button id="lockBtn" type="button">Lock</button>
       <select id="topicFilter" aria-label="Filter by topic">
         <option value="all">All topics</option>
         <option value="feature">Feature request</option>
@@ -86,6 +88,7 @@
       var KEY_STORE = "sga_fb_admin_key";
       var keyInput = document.getElementById("keyInput");
       var loadBtn = document.getElementById("loadBtn");
+      var lockBtn = document.getElementById("lockBtn");
       var topicFilter = document.getElementById("topicFilter");
       var statusFilter = document.getElementById("statusFilter");
       var metaRow = document.getElementById("metaRow");
@@ -94,7 +97,8 @@
       var tgReady = false;
 
       try {
-        var saved = localStorage.getItem(KEY_STORE);
+        localStorage.removeItem(KEY_STORE);
+        var saved = sessionStorage.getItem(KEY_STORE);
         if (saved) keyInput.value = saved;
       } catch (e) {}
 
@@ -148,7 +152,7 @@
       function load() {
         var key = (keyInput.value || "").trim();
         if (!key) return;
-        try { localStorage.setItem(KEY_STORE, key); } catch (e) {}
+        try { sessionStorage.setItem(KEY_STORE, key); } catch (e) {}
         listEl.innerHTML = '<div class="empty">Loading...</div>';
         fetch("https://sgalerts.com/api/feedback", {
           headers: { Authorization: "Bearer " + key },
@@ -188,6 +192,13 @@
         }
       });
 
+      lockBtn.addEventListener("click", function () {
+        keyInput.value = "";
+        allItems = [];
+        try { sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(KEY_STORE); } catch (e) {}
+        metaRow.innerHTML = "";
+        listEl.innerHTML = '<div class="empty">Locked. Enter your secret key above to view private feedback.</div>';
+      });
       loadBtn.addEventListener("click", load);
       topicFilter.addEventListener("change", render);
       statusFilter.addEventListener("change", render);

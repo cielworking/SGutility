@@ -2,12 +2,31 @@ const KV_KEY = "reactions_v1";
 const MAX_ITEMS = 100;
 const MAX_AGE_SEC = 7 * 86400;
 const MAX_DAILY_WRITES = 900;
+const IP_RL_MAX = 20;
+const IP_RL_WINDOW_SEC = 600;
+const MAX_BODY_BYTES = 2048;
 
 const CORS = {
   "Access-Control-Allow-Origin": "https://sgalerts.com",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
+
+const SEC_HEADERS = {
+  ...CORS,
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+};
+
+async function hashIp(ip, day) {
+  const data = new TextEncoder().encode(`sga-rx:${day}:${ip || "anon"}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)]
+    .slice(0, 8)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 function pruneItems(items, nowSec) {
   const entries = Object.entries(items || {}).filter(([, v]) => {
@@ -23,23 +42,34 @@ function pruneItems(items, nowSec) {
   return Object.fromEntries(entries.slice(0, MAX_ITEMS));
 }
 
+function pruneIpHits(ipHits, nowSec) {
+  const out = {};
+  for (const [k, v] of Object.entries(ipHits || {})) {
+    if (v && typeof v === "object" && Number(v.exp || 0) > nowSec) {
+      out[k] = { c: Number(v.c || 0), exp: Number(v.exp) };
+    }
+  }
+  return out;
+}
+
 async function loadState(env, nowSec, today) {
   let raw = null;
   try {
     raw = await env.REACTIONS_KV.get(KV_KEY, "json");
   } catch {}
   if (!raw || typeof raw !== "object") {
-    return { day: today, writes: 0, items: {} };
+    return { day: today, writes: 0, items: {}, ip_hits: {} };
   }
   const writes = raw.day === today ? Number(raw.writes || 0) : 0;
   const items = pruneItems(raw.items || {}, nowSec);
-  return { day: today, writes, items };
+  const ip_hits = pruneIpHits(raw.ip_hits || {}, nowSec);
+  return { day: today, writes, items, ip_hits };
 }
 
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS });
+      return new Response(null, { status: 204, headers: SEC_HEADERS });
     }
 
     const url = new URL(request.url);
@@ -56,7 +86,7 @@ export default {
       const resp = new Response(JSON.stringify({ ok: true, items: state.items, writes: state.writes }), {
         status: 200,
         headers: {
-          ...CORS,
+          ...SEC_HEADERS,
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "public, max-age=5, s-maxage=15",
         },
@@ -66,20 +96,62 @@ export default {
     }
 
     if (request.method === "POST") {
+      const contentLen = Number(request.headers.get("Content-Length") || 0);
+      if (contentLen > MAX_BODY_BYTES) {
+        return new Response(JSON.stringify({ ok: false, error: "Payload too large" }), {
+          status: 413,
+          headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
+
+      let rawBody = "";
+      try {
+        rawBody = await request.text();
+      } catch {
+        return new Response(JSON.stringify({ ok: false, error: "Invalid request body" }), {
+          status: 400,
+          headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
+      if (rawBody.length > MAX_BODY_BYTES) {
+        return new Response(JSON.stringify({ ok: false, error: "Payload too large" }), {
+          status: 413,
+          headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
+
       let body = {};
       try {
-        body = await request.json();
+        body = JSON.parse(rawBody);
       } catch {
-        return new Response(JSON.stringify({ ok: false, error: "Invalid JSON" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ ok: false, error: "Invalid JSON" }), {
+          status: 400,
+          headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" },
+        });
       }
       const id = String(body.id || "").trim().slice(0, 500);
       const add = body.add === "up" || body.add === "down" ? body.add : "";
       const remove = body.remove === "up" || body.remove === "down" ? body.remove : "";
       if (!id || (!add && !remove)) {
-        return new Response(JSON.stringify({ ok: false, error: "Missing id or reaction" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ ok: false, error: "Missing id or reaction" }), {
+          status: 400,
+          headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" },
+        });
       }
 
       const state = await loadState(env, nowSec, today);
+
+      // Per-IP rate limit stored inside the single KV state blob (0 extra KV writes)
+      const ip = request.headers.get("CF-Connecting-IP") || "";
+      const ipHash = await hashIp(ip, today);
+      const hit = state.ip_hits[ipHash];
+      if (hit && hit.exp > nowSec && hit.c >= IP_RL_MAX) {
+        return new Response(JSON.stringify({ ok: false, error: "Too many reactions. Please try again shortly." }), {
+          status: 429,
+          headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8", "Retry-After": String(Math.max(30, hit.exp - nowSec)) },
+        });
+      }
+
       const current = state.items[id] || { up: 0, down: 0, ts: nowSec };
       if (remove) current[remove] = Math.max(0, Number(current[remove] || 0) - 1);
       if (add) current[add] = Math.max(0, Number(current[add] || 0) + 1);
@@ -91,6 +163,10 @@ export default {
         state.items[id] = current;
       }
       state.items = pruneItems(state.items, nowSec);
+      state.ip_hits[ipHash] = {
+        c: hit && hit.exp > nowSec ? hit.c + 1 : 1,
+        exp: hit && hit.exp > nowSec ? hit.exp : nowSec + IP_RL_WINDOW_SEC,
+      };
 
       let mode = "kv";
       if (state.writes < MAX_DAILY_WRITES) {
@@ -103,7 +179,7 @@ export default {
       const freshGet = new Response(JSON.stringify({ ok: true, items: state.items, writes: state.writes }), {
         status: 200,
         headers: {
-          ...CORS,
+          ...SEC_HEADERS,
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "public, max-age=5, s-maxage=15",
         },
@@ -118,10 +194,10 @@ export default {
         items: state.items,
       }), {
         status: 200,
-        headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" },
+        headers: { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" },
       });
     }
 
-    return new Response("Method not allowed", { status: 405, headers: CORS });
-  }
+    return new Response("Method not allowed", { status: 405, headers: SEC_HEADERS });
+  },
 };

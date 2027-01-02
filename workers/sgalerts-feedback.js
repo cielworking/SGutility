@@ -3,6 +3,9 @@ const MAX_ITEMS = 300;
 const MAX_DAILY_SUBMISSIONS = 100;
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_SEC = 3600;
+const AUTH_FAIL_MAX = 10;
+const AUTH_FAIL_WINDOW_SEC = 900;
+const MAX_BODY_BYTES = 16384;
 
 const ALLOWED_TOPICS = {
   feature: "Feature request",
@@ -30,6 +33,9 @@ function jsonResp(request, data, status = 200, extraHeaders = {}) {
       ...corsHeaders(request),
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
       ...extraHeaders,
     },
   });
@@ -128,9 +134,21 @@ export default {
 
     // Public write-only submission endpoint
     if (request.method === "POST") {
+      if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) {
+        return jsonResp(request, { ok: false, error: "Payload too large" }, 413);
+      }
+      let rawText = "";
+      try {
+        rawText = await request.text();
+      } catch {
+        return jsonResp(request, { ok: false, error: "Invalid request body" }, 400);
+      }
+      if (rawText.length > MAX_BODY_BYTES) {
+        return jsonResp(request, { ok: false, error: "Payload too large" }, 413);
+      }
       let body = {};
       try {
-        body = await request.json();
+        body = JSON.parse(rawText);
       } catch {
         return jsonResp(request, { ok: false, error: "Invalid JSON" }, 400);
       }
@@ -187,7 +205,18 @@ export default {
     }
 
     // Strictly private admin endpoints (only owner with FEEDBACK_ADMIN_KEY can read/update/delete)
+    const adminIp = request.headers.get("CF-Connecting-IP") || "";
+    const authFailKey = "authfail:" + (await hashIp(adminIp));
+    const failCount = Number((await env.FEEDBACK_KV.get(authFailKey)) || 0);
+    if (failCount >= AUTH_FAIL_MAX) {
+      return jsonResp(request, { ok: false, error: "Too many failed authentication attempts. Try again later." }, 429, {
+        "Retry-After": String(AUTH_FAIL_WINDOW_SEC),
+      });
+    }
     if (!isAuthorized(request, env)) {
+      ctx.waitUntil(
+        env.FEEDBACK_KV.put(authFailKey, String(failCount + 1), { expirationTtl: AUTH_FAIL_WINDOW_SEC })
+      );
       return jsonResp(request, { ok: false, error: "Unauthorized" }, 401);
     }
 

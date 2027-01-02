@@ -25,10 +25,26 @@ class FeedbackTests(unittest.TestCase):
             "Unauthorized",
             "RATE_LIMIT_MAX",
             "MAX_DAILY_SUBMISSIONS",
+            "AUTH_FAIL_MAX",
+            "X-Content-Type-Options",
         ):
             self.assertIn(token, src)
 
-    def test_feedback_admin_page_is_noindex(self):
+    def test_reactions_worker_enforces_per_ip_rate_limit_and_security_headers(self):
+        src = (ROOT / "workers" / "sgalerts-reactions.js").read_text(encoding="utf-8")
+        for token in (
+            "IP_RL_MAX",
+            "IP_RL_WINDOW_SEC",
+            "MAX_BODY_BYTES",
+            "X-Content-Type-Options",
+            "X-Frame-Options",
+        ):
+            self.assertIn(token, src)
+
+    def test_feedback_admin_page_is_noindex_and_uses_session_storage(self):
         html = (ROOT / "feedback-admin.html").read_text(encoding="utf-8")
         self.assertIn('content="noindex, nofollow"', html)
         self.assertIn('data-no-feedback="1"', html)
+        self.assertIn("Content-Security-Policy", html)
+        self.assertIn("sessionStorage.setItem", html)
+        self.assertNotIn("localStorage.setItem", html)

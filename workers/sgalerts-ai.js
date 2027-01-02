@@ -2,6 +2,9 @@ const CORS = {
   "Access-Control-Allow-Origin": "https://sgalerts.com",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
 };
 
 const LOCATIONS = {
