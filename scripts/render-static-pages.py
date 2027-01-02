@@ -797,8 +797,8 @@ def render_travel_briefing(checkpoints, traffic, weather):
         "north",
         "North Singapore",
         "https://www.google.com/maps/@1.4485,103.769,15z/data=!5m1!1e1",
-        "RTS Link & Checklist",
-        'RTS Link, Woodlands North to Bukit Chagar: target passenger service Feb 2027 (final testing through Dec 2026). <a href="/guides/jb-causeway-vep-autopass-tng-checklist.html">VEP &amp; QR checklist →</a>',
+        "RTS Link (Feb 2027)",
+        'Woodlands North ↔ Bukit Chagar (5-min ride, 6am–12am, S$9 ex-SG / RM9 ex-JB): trials finished Dec 2026; target launch Feb 2027 pending final safety licensing. <a href="/guides/jb-sg-rts-link-guide.html">RTS Link guide →</a> · <a href="/guides/jb-causeway-vep-autopass-tng-checklist.html">VEP &amp; QR checklist →</a>',
     )
     t_card = build_card(
         "tuas",
@@ -1341,6 +1341,7 @@ def render_home_snapshot(traffic, petrol, coe, bto, weather, pools, cameras_coun
         <div class="home-bento-links">
           <a href="/woodlands-checkpoint.html">Woodlands Cams</a>
           <a href="/tuas-checkpoint.html">Tuas Cams</a>
+          <a href="/guides/jb-sg-rts-link-guide.html">RTS Link</a>
           <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Train</a>
         </div>
       </article>

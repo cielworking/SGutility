@@ -10792,11 +10792,13 @@ body {
     display: none;
   }
   .home-quick-pills a,
-  .page-hero .specialist-hero-actions .detail-link,
-  .page-hero .specialist-hero-actions .sga-share-btn {
-    flex: 0 0 auto;
-    white-space: nowrap;
+  main .page-hero .specialist-hero-actions .detail-link,
+  main .page-hero .specialist-hero-actions .sga-share-btn {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
     width: auto !important;
+    padding: 7px 13px !important;
+    min-height: 36px !important;
   }
   #cp-panel-woodlands .card-actions {
     display: flex;
