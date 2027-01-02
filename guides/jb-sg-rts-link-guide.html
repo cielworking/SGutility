@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JB–SG RTS Link Guide (2027): Launch Date, S$9 / RM9 Fares &amp; Schedule | SG Alerts</title>
-  <meta name="description" content="Johor Bahru–Singapore RTS Link guide (updated Jan 2027): Feb 2027 target launch, S$9 ex-SG &amp; RM9 ex-JB fares, 5-min ride, 6am–12am hours, co-located CIQ &amp; MyNIISe QR.">
+  <meta name="description" content="Johor Bahru–Singapore RTS Link visual guide (Jan 2027): Feb 2027 target launch, S$9 ex-SG &amp; RM9 ex-JB fares, 5-min ride, 6am–12am hours, co-located CIQ &amp; MyNIISe QR.">
   <link rel="canonical" href="https://sgalerts.com/guides/jb-sg-rts-link-guide.html">
-  <meta property="og:title" content="JB–SG RTS Link Guide (2027): Launch Date, S$9 / RM9 Fares &amp; Schedule | SG Alerts">
-  <meta property="og:description" content="Woodlands North to Bukit Chagar in 5 minutes: Feb 2027 target opening, S$9 / RM9 one-way fares, 4–6 min frequency, co-located customs &amp; KTM Shuttle Tebrau phase-out.">
+  <meta property="og:title" content="JB–SG RTS Link (2027): Fares, Route Map, Hours &amp; Launch Status | SG Alerts">
+  <meta property="og:description" content="Woodlands North to Bukit Chagar in 5 minutes: Feb 2027 target opening, S$9 / RM9 one-way fares, 4–6 min frequency, co-located customs &amp; KTM Shuttle phase-out.">
   <meta property="og:url" content="https://sgalerts.com/guides/jb-sg-rts-link-guide.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="SG Alerts">
@@ -26,6 +26,401 @@
 (function(){try{var m=localStorage.getItem("sga-theme-mode");if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.setAttribute("data-theme-mode",m);}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode","system");}})();
 </script>
   <link rel="stylesheet" href="/style.css?v=50">
+  <style>
+    .rts-stack { display: grid; gap: 18px; }
+
+    /* Visual Route Track Card */
+    .rts-route-card {
+      padding: 20px 22px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .rts-status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .rts-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    :root[data-theme="dark"] .rts-status-pill {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+    }
+    .rts-milestones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .rts-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--surface-subtle);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .rts-chip.is-done {
+      background: #d1fae5;
+      color: #065f46;
+      border-color: #6ee7b7;
+    }
+    :root[data-theme="dark"] .rts-chip.is-done {
+      background: rgba(16, 185, 129, 0.18);
+      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.38);
+    }
+
+    /* Metro Track Graphic */
+    .rts-track {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(130px, 1.25fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+    .rts-station {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .rts-station.is-my {
+      justify-content: flex-end;
+      text-align: right;
+      flex-direction: row-reverse;
+    }
+    .rts-node {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .rts-node.is-sg {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+    .rts-node.is-my {
+      background: #dbeafe;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+    }
+    :root[data-theme="dark"] .rts-node.is-sg {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+    :root[data-theme="dark"] .rts-node.is-my {
+      background: rgba(59, 130, 246, 0.22);
+      color: #bfdbfe;
+      border-color: rgba(96, 165, 250, 0.4);
+    }
+    .rts-station > div > strong {
+      display: block;
+      font-size: 0.98rem;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .rts-station > div > span {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .rts-bridge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+    }
+    .rts-bridge-line {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--brand) 0 12px,
+        transparent 12px 18px
+      );
+      opacity: 0.75;
+    }
+    .rts-train-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.55);
+    }
+    :root[data-theme="dark"] .rts-train-badge {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .rts-train-badge svg { width: 14px; height: 14px; }
+    .rts-bridge-sub {
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* 4 KPI Stat Tiles */
+    .rts-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .rts-kpi {
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rts-kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .rts-kpi-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .rts-kpi-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    /* 3-Step Visual Journey Flow */
+    .rts-section-card {
+      padding: 20px 22px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .rts-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .rts-section-head h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+    .rts-steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .rts-step {
+      padding: 15px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rts-step-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .rts-step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--brand);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    :root[data-theme="dark"] .rts-step-num {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .rts-step strong {
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .rts-step p {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Visual 3-Column Mode Comparison Cards */
+    .rts-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .rts-mode-card {
+      padding: 16px;
+      border-radius: 15px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rts-mode-card.is-pick {
+      background: var(--surface);
+      border: 1.5px solid var(--brand);
+      box-shadow: 0 10px 26px -14px rgba(37, 99, 235, 0.35);
+    }
+    .rts-mode-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .rts-mode-top h3 {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .rts-tag {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: #dbeafe;
+      color: #1e40af;
+      white-space: nowrap;
+    }
+    .rts-tag.is-warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    :root[data-theme="dark"] .rts-tag {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+    }
+    :root[data-theme="dark"] .rts-tag.is-warn {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
+    }
+    .rts-mode-rows {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rts-mode-rows li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+    .rts-mode-rows li span { color: var(--muted); }
+    .rts-mode-rows li strong { color: var(--text); text-align: right; }
+
+    /* Compact 3-Card Prep Strip */
+    .rts-prep-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .rts-prep-item {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .rts-prep-item strong {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .rts-prep-item span {
+      display: block;
+      font-size: 0.77rem;
+      color: var(--muted);
+      line-height: 1.38;
+    }
+
+    @media (max-width: 860px) {
+      .rts-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rts-steps, .rts-compare-grid, .rts-prep-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .rts-route-card, .rts-section-card { padding: 15px; }
+      .rts-track {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        text-align: left;
+      }
+      .rts-station.is-my {
+        justify-content: flex-start;
+        text-align: left;
+        flex-direction: row;
+      }
+      .rts-kpi { padding: 13px; }
+      .rts-kpi-val { font-size: 1.35rem; }
+    }
+  </style>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -33,7 +428,7 @@
       {
         "@type": "Article",
         "headline": "JB–SG RTS Link Guide (2027): Launch Date, S$9 / RM9 Fares, Hours & Co-Located CIQ",
-        "description": "Key facts for the Johor Bahru–Singapore RTS Link connecting Woodlands North (TEL MRT) and Bukit Chagar (JB): target February 2027 opening, S$9 / RM9 fares, payment options, co-located immigration, and KTM Shuttle Tebrau phase-out.",
+        "description": "Visual at-a-glance guide for the Johor Bahru–Singapore RTS Link connecting Woodlands North (TEL MRT) and Bukit Chagar (JB): target February 2027 opening, S$9 / RM9 fares, payment options, co-located immigration, and KTM Shuttle Tebrau phase-out.",
         "mainEntityOfPage": "https://sgalerts.com/guides/jb-sg-rts-link-guide.html",
         "datePublished": "2027-01-03",
         "dateModified": "2027-01-03",
@@ -121,15 +516,15 @@
   </header>
 
   <main id="main-content" class="content-page">
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">SG Alerts</a> / <a href="/travel.html">Travel &amp; Checkpoints</a> / <span aria-current="page">JB–SG RTS Link Guide</span></nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">SG Alerts</a> / <a href="/travel.html">Travel &amp; Checkpoints</a> / <span aria-current="page">JB–SG RTS Link</span></nav>
 
     <section class="page-hero specialist-hero">
       <div class="page-hero-main">
         <span class="page-hero-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/></svg></span>
         <div>
-          <p class="eyebrow">Updated Jan 2027 · SG–JB Rapid Transit System</p>
-          <h1>JB–SG RTS Link: Launch Date, Fares &amp; Schedule</h1>
-          <p>Woodlands North ↔ Bukit Chagar in 5 mins · Feb 2027 target, S$9 / RM9 fares &amp; co-located CIQ.</p>
+          <p class="eyebrow">Jan 2027 · SG–JB Rapid Transit</p>
+          <h1>JB–SG RTS Link</h1>
+          <p>Woodlands North ↔ Bukit Chagar in 5 mins · Target Feb 2027.</p>
         </div>
       </div>
       <div class="specialist-hero-actions">
@@ -139,72 +534,209 @@
       </div>
     </section>
 
-    <div class="specialist-layout">
-      <article class="surface-card seo-guide">
-        <div class="sga-tldr-box">
-          <p class="eyebrow">At a Glance · Status as of Jan 2027</p>
-          <ul>
-            <li><strong>Target Launch:</strong> <strong>February 2027</strong> (system testing &amp; trial runs finished Dec 2026; now in final independent safety certification &amp; licensing by SG &amp; MY authorities).</li>
-            <li><strong>Fares (Departure Currency):</strong> <strong>S$9</strong> from Woodlands North → JB · <strong>RM9 (~S$2.80)</strong> from Bukit Chagar → SG · Children ≤ 120 cm ride <strong>free</strong> · Round-trip total ~<strong>S$11.80</strong>.</li>
-            <li><strong>Hours &amp; Frequency:</strong> <strong>6:00 am – 12:00 midnight</strong> daily · every <strong>3.6–4 mins</strong> (peak) / <strong>6 mins</strong> (off-peak) · <strong>~5-min ride</strong> · turn-up-and-go (no booking).</li>
-            <li><strong>One-Stop Co-Located CIQ:</strong> Clear <strong>both</strong> SG &amp; MY immigration at your departure station before boarding — walk straight out upon arrival.</li>
-          </ul>
+    <div class="rts-stack">
+      <!-- 1. Visual Route & Launch Status Graphic -->
+      <section class="rts-route-card" aria-label="RTS Link route and status">
+        <div class="rts-status-strip">
+          <span class="rts-status-pill"><span class="sga-live-dot" aria-hidden="true"></span>Target Launch: Feb 2027</span>
+          <div class="rts-milestones">
+            <span class="rts-chip is-done">✓ Trials Done (Dec 2026)</span>
+            <span class="rts-chip">⏳ Final Safety Licensing</span>
+          </div>
         </div>
 
-        <h2>RTS Link vs KTM Shuttle Tebrau vs Causeway Road</h2>
-        <div class="seo-table-wrap">
-          <table class="seo-data-table" aria-label="RTS Link vs KTM Shuttle Tebrau vs Causeway comparison">
-            <thead>
-              <tr><th>Feature</th><th>JB–SG RTS Link (Target Feb 2027)</th><th>KTM Shuttle Tebrau</th><th>Causeway Car / Bus</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>Terminals</strong></td><td>Woodlands North (TEL MRT) ↔ Bukit Chagar (near JB Sentral &amp; City Square)</td><td>Woodlands CIQ ↔ JB Sentral</td><td>Woodlands Checkpoint ↔ BSI CIQ</td></tr>
-              <tr><td><strong>One-Way Fare</strong></td><td><strong>S$9</strong> (ex-SG) / <strong>RM9</strong> (ex-JB)</td><td><strong>S$5</strong> (ex-SG) / <strong>RM5</strong> (ex-JB)</td><td>Bus ~S$2–S$4.80 · Car tolls/VEP</td></tr>
-              <tr><td><strong>Ride Time</strong></td><td><strong>~5 mins</strong> (4 km)</td><td>~5 mins</td><td>15 mins – 3+ hrs (jam-dependent)</td></tr>
-              <tr><td><strong>Frequency</strong></td><td><strong>Every 3.6–4 mins</strong> peak / 6 mins off-peak (6 am – 12 am)</td><td>13–18 fixed trains/day</td><td>Continuous (subject to jam)</td></tr>
-              <tr><td><strong>Booking</strong></td><td><strong>None</strong> (turn-up-and-go)</td><td>Advance ticket via KTMB KITS (sells out fast)</td><td>None</td></tr>
-              <tr><td><strong>Immigration</strong></td><td><strong>Co-located CIQ</strong> — clear SG &amp; MY once at origin</td><td>Separate stops (MY at JB Sentral / Woodlands)</td><td>Separate SG &amp; MY stops</td></tr>
-              <tr><td><strong>Capacity &amp; Future</strong></td><td>Up to <strong>10,000 pax/hr</strong> per direction (operated by RTSO: SMRT + Prasarana)</td><td><strong>Ceases within 6 months</strong> after RTS starts</td><td>Live queues on <a href="/woodlands-checkpoint.html">Woodlands Cams →</a></td></tr>
-            </tbody>
-          </table>
+        <div class="rts-track" role="img" aria-label="RTS Link connects Woodlands North TEL MRT in Singapore to Bukit Chagar in Johor Bahru across a 4 km, 5 minute ride">
+          <div class="rts-station">
+            <span class="rts-node is-sg">SG</span>
+            <div>
+              <strong>Woodlands North</strong>
+              <span>TEL MRT (TE1) · Co-located CIQ</span>
+            </div>
+          </div>
+          <div class="rts-bridge">
+            <span class="rts-train-badge">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/></svg>
+              5 min · 4 km
+            </span>
+            <div class="rts-bridge-line" aria-hidden="true"></div>
+            <span class="rts-bridge-sub">Every 3.6–4m peak · 6m off-peak</span>
+          </div>
+          <div class="rts-station is-my">
+            <span class="rts-node is-my">MY</span>
+            <div>
+              <strong>Bukit Chagar</strong>
+              <span>Next to JB Sentral &amp; City Square</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 4 Visual KPI Stat Tiles -->
+      <section class="rts-kpi-grid" aria-label="RTS Link key numbers">
+        <div class="rts-kpi">
+          <div class="rts-kpi-head">
+            <span>SG → JB Fare</span>
+            <span class="sga-icon-badge is-rose" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg></span>
+          </div>
+          <div class="rts-kpi-val">S$9</div>
+          <div class="rts-kpi-sub">Departing Woodlands North</div>
         </div>
 
-        <h2>4 Things to Prepare Before Riding</h2>
-        <ol>
-          <li><strong>3 ways to pay (no advance booking):</strong> (1) <strong>Tap-and-go</strong> directly at the automated open-payment fare gates, (2) buy digital tickets on the official <strong>RTS Link app / website</strong>, or (3) buy physical tickets at station vending machines using local cash (SGD at Woodlands North, MYR at Bukit Chagar).</li>
-          <li><strong>Set up QR immigration + bring your passport:</strong> Malaysia’s <strong>MyNIISe</strong> app supports QR clearance alongside co-located CIQ facilities, while short-term foreign visitors entering Singapore must still submit the free <a href="/guides/sg-arrival-card-entry-guide.html">SG Arrival Card (SGAC)</a> within 3 days. Always carry your physical passport (6+ months validity).</li>
-          <li><strong>Check monthly pass updates (daily commuters):</strong> Malaysia MOT is preparing a Cabinet paper for a proposed monthly pass for daily Malaysian commuters. Singapore MOT currently has no state-subsidized pass plans and will monitor ridership patterns after launch.</li>
-          <li><strong>Seamless MRT &amp; JB City Centre access:</strong> Woodlands North connects directly to Singapore’s <strong>Thomson–East Coast Line (TEL)</strong>; Bukit Chagar puts you steps from <strong>JB Sentral, City Square &amp; Komtar JBCC</strong> (bring Touch ’n Go eWallet or contactless cards for JB shopping).</li>
-        </ol>
+        <div class="rts-kpi">
+          <div class="rts-kpi-head">
+            <span>JB → SG Fare</span>
+            <span class="sga-icon-badge is-emerald" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg></span>
+          </div>
+          <div class="rts-kpi-val">RM9</div>
+          <div class="rts-kpi-sub">~S$2.80 · Kids ≤120cm free</div>
+        </div>
 
-        <details class="sga-collapse" open>
-          <summary><h3>JB–SG RTS Link frequently asked questions</h3></summary>
+        <div class="rts-kpi">
+          <div class="rts-kpi-head">
+            <span>Daily Hours</span>
+            <span class="sga-icon-badge is-indigo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          </div>
+          <div class="rts-kpi-val">6am – 12am</div>
+          <div class="rts-kpi-sub">Turn-up-and-go · No booking</div>
+        </div>
+
+        <div class="rts-kpi">
+          <div class="rts-kpi-head">
+            <span>Capacity</span>
+            <span class="sga-icon-badge is-amber" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          </div>
+          <div class="rts-kpi-val">10,000/hr</div>
+          <div class="rts-kpi-sub">Per direction · RTSO (SMRT+Prasarana)</div>
+        </div>
+      </section>
+
+      <!-- 3. Visual 3-Step Journey Flow -->
+      <section class="rts-section-card" aria-label="How co-located CIQ works">
+        <div class="rts-section-head">
+          <h2>How Crossing Works (1-Stop Customs)</h2>
+        </div>
+        <div class="rts-steps">
+          <div class="rts-step">
+            <div class="rts-step-top">
+              <span class="rts-step-num">1</span>
+              <strong>Tap &amp; Enter</strong>
+            </div>
+            <p>Tap-and-go gate, RTS app/web ticket, or station cash machine. No pre-booking.</p>
+          </div>
+          <div class="rts-step">
+            <div class="rts-step-top">
+              <span class="rts-step-num">2</span>
+              <strong>Clear SG + MY Once</strong>
+            </div>
+            <p>Co-located CIQ at origin clears both countries before boarding. Bring passport + MyNIISe QR.</p>
+          </div>
+          <div class="rts-step">
+            <div class="rts-step-top">
+              <span class="rts-step-num">3</span>
+              <strong>5-Min Ride &amp; Walk Out</strong>
+            </div>
+            <p>No customs at arrival. Exit straight to TEL MRT (SG) or JB Sentral &amp; City Square (MY).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Visual Side-by-Side Comparison Cards -->
+      <section class="rts-section-card" aria-label="RTS Link vs KTM Shuttle vs Causeway Road">
+        <div class="rts-section-head">
+          <h2>RTS vs KTM vs Causeway</h2>
+        </div>
+        <div class="rts-compare-grid">
+          <article class="rts-mode-card is-pick">
+            <div class="rts-mode-top">
+              <h3>RTS Link</h3>
+              <span class="rts-tag">Feb 2027</span>
+            </div>
+            <ul class="rts-mode-rows">
+              <li><span>Fare</span><strong>S$9 / RM9</strong></li>
+              <li><span>Ride</span><strong>5 mins</strong></li>
+              <li><span>Wait</span><strong>3.6–6 mins</strong></li>
+              <li><span>Booking</span><strong>None</strong></li>
+              <li><span>Customs</span><strong>1 stop (co-located)</strong></li>
+            </ul>
+          </article>
+
+          <article class="rts-mode-card">
+            <div class="rts-mode-top">
+              <h3>KTM Shuttle</h3>
+              <span class="rts-tag is-warn">Ends ≤6m post-RTS</span>
+            </div>
+            <ul class="rts-mode-rows">
+              <li><span>Fare</span><strong>S$5 / RM5</strong></li>
+              <li><span>Ride</span><strong>5 mins</strong></li>
+              <li><span>Trains</span><strong>13–18 / day</strong></li>
+              <li><span>Booking</span><strong>KTMB (sells out)</strong></li>
+              <li><span>Customs</span><strong>Separate stops</strong></li>
+            </ul>
+          </article>
+
+          <article class="rts-mode-card">
+            <div class="rts-mode-top">
+              <h3>Car / Bus</h3>
+              <span class="rts-tag">Live Cams</span>
+            </div>
+            <ul class="rts-mode-rows">
+              <li><span>Fare</span><strong>Bus ~S$2–4.80</strong></li>
+              <li><span>Ride</span><strong>15m – 3+ hrs</strong></li>
+              <li><span>Hours</span><strong>24 hours</strong></li>
+              <li><span>Booking</span><strong>None</strong></li>
+              <li><span>Customs</span><strong>2 stops (SG + MY)</strong></li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- 5. Compact Prep Strip + Collapsible FAQ -->
+      <section class="rts-section-card" aria-label="Quick checklist and FAQ">
+        <div class="rts-prep-grid">
+          <div class="rts-prep-item">
+            <span class="sga-icon-badge is-indigo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span>
+            <div>
+              <strong>3 Ways to Pay</strong>
+              <span>Open-payment tap gate, RTS app/web, or local cash vending machine.</span>
+            </div>
+          </div>
+          <div class="rts-prep-item">
+            <span class="sga-icon-badge is-emerald" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span>
+            <div>
+              <strong>Docs &amp; QR</strong>
+              <span>Passport (6m+), <strong>MyNIISe</strong> QR (MY), &amp; <a href="/guides/sg-arrival-card-entry-guide.html">SGAC</a> (foreign visitors to SG).</span>
+            </div>
+          </div>
+          <div class="rts-prep-item">
+            <span class="sga-icon-badge is-amber" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span>
+            <div>
+              <strong>Monthly Pass</strong>
+              <span>MY Cabinet reviewing daily pass; SG monitoring post-launch ridership.</span>
+            </div>
+          </div>
+        </div>
+
+        <details class="sga-collapse" style="margin-top:14px;">
+          <summary><h3>Quick FAQ (Opening Date, Fares, KTM Phase-Out)</h3></summary>
           <dl class="seo-faq">
             <dt>When does the JB–SG RTS Link open?</dt>
-            <dd>Official target launch is <strong>February 2027</strong>, reaffirmed by both Singapore and Malaysia leaders. Trial runs concluded in late December 2026, and final independent safety assessments and regulatory licensing are underway before an exact opening date is announced.</dd>
-            <dt>How much does an RTS Link ticket cost?</dt>
-            <dd><strong>S$9</strong> departing from Woodlands North (Singapore) to JB, and <strong>RM9</strong> (~S$2.80) departing from Bukit Chagar (JB) to Singapore. Children up to 120 cm ride free.</dd>
-            <dt>Do I need to clear immigration twice on the RTS Link?</dt>
-            <dd>No. Because CIQ facilities are co-located at both terminals, you clear both departure and arrival immigration once before boarding the 5-minute train, then exit straight into the destination city.</dd>
-            <dt>Will KTM Shuttle Tebrau stop running when the RTS Link opens?</dt>
-            <dd>Yes. Under the bilateral agreement, KTM Shuttle Tebrau will continue running briefly during transition and cease operations within <strong>6 months</strong> after RTS Link passenger service commences.</dd>
+            <dd>Target launch is <strong>February 2027</strong>. Trial runs finished Dec 2026; exact opening date awaits final safety certification.</dd>
+            <dt>How much is a round trip?</dt>
+            <dd><strong>S$9</strong> (SG→JB) + <strong>RM9</strong> (~S$2.80, JB→SG) ≈ <strong>S$11.80</strong> total. Kids ≤120 cm ride free.</dd>
+            <dt>Will KTM Shuttle Tebrau stop?</dt>
+            <dd>Yes — scheduled to cease within <strong>6 months</strong> after RTS passenger service starts.</dd>
           </dl>
         </details>
 
-        <nav class="seo-related" aria-label="Related SG-JB pages">
+        <nav class="seo-related" aria-label="Related SG-JB pages" style="margin-top:14px;">
           <strong>Related:</strong>
-          <a href="/travel.html">SG–JB Checkpoints Hub</a>
-          <a href="/woodlands-checkpoint.html">Woodlands Live Cameras</a>
-          <a href="/tuas-checkpoint.html">Tuas Live Cameras</a>
-          <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Shuttle Tebrau Guide</a>
-          <a href="/guides/myica-qr-clearance-land-checkpoints.html">MyICA QR Clearance</a>
-          <a href="/sgd-currency-converter.html">SGD to MYR Converter</a>
+          <a href="/travel.html">Checkpoints Hub</a>
+          <a href="/woodlands-checkpoint.html">Woodlands Cams</a>
+          <a href="/tuas-checkpoint.html">Tuas Cams</a>
+          <a href="/guides/ktm-shuttle-tebrau-woodlands-jb-train.html">KTM Shuttle</a>
+          <a href="/sgd-currency-converter.html">SGD → MYR</a>
         </nav>
-        <div class="document-actions">
-          <a class="back-link" href="/travel.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Checkpoints Hub</a>
-          <a class="contact-button" href="/guides/">All Guides</a>
-        </div>
-      </article>
+      </section>
     </div>
   </main>
 
