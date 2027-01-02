@@ -10946,3 +10946,95 @@ main textarea::placeholder,
 .image-modal-caption {
   color: #f8fafc;
 }
+
+/* Lane Reports Breakdown: Last FC / NFC timestamps & chronological timeline */
+.lr-breakdown-times {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.lr-breakdown-times strong {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-breakdown-times small {
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+.lr-last-nfc {
+  color: #065f46;
+}
+
+.lr-last-fc {
+  color: #9a3412;
+}
+
+.lr-last-none {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+:root[data-theme="dark"] .lr-last-nfc {
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .lr-last-fc {
+  color: #fdba74;
+}
+
+.lr-timeline {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.lr-timeline-label {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.lr-timeline-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.lr-tl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+}
+
+.lr-tl-chip.is-nfc {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+
+.lr-tl-chip.is-fc {
+  background: #ffedd5;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+:root[data-theme="dark"] .lr-tl-chip.is-nfc {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+}
+
+:root[data-theme="dark"] .lr-tl-chip.is-fc {
+  background: rgba(249, 115, 22, 0.2);
+  border-color: rgba(251, 146, 60, 0.44);
+  color: #fed7aa;
+}

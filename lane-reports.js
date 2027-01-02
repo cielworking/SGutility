@@ -37,6 +37,59 @@
     }
   }
 
+  function formatShortClock(tsMs) {
+    if (!tsMs) return "";
+    try {
+      return new Date(tsMs).toLocaleTimeString("en-SG", {
+        timeZone: "Asia/Singapore",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function formatRelShort(tsMs) {
+    if (!tsMs) return "";
+    var minsAgo = Math.max(0, Math.round((Date.now() - tsMs) / 60000));
+    if (minsAgo < 1) return "just now";
+    if (minsAgo < 60) return minsAgo + "m ago";
+    var hrs = Math.floor(minsAgo / 60);
+    var rem = minsAgo % 60;
+    return rem ? hrs + "h " + rem + "m ago" : hrs + "h ago";
+  }
+
+  function renderLastSeen(tsMs, cls) {
+    if (!tsMs) return '<strong class="lr-last-none">None today</strong>';
+    return (
+      '<strong class="' + cls + '">' +
+      escapeHtml(formatSgtClock(tsMs)) +
+      ' <small>(' + escapeHtml(formatRelShort(tsMs)) + ')</small>' +
+      '</strong>'
+    );
+  }
+
+  function renderTimelineHtml(recentLog) {
+    if (!Array.isArray(recentLog) || !recentLog.length) return "";
+    var chips = recentLog.slice(0, 6).map(function (ev) {
+      var cls = ev.status === "fc" ? "is-fc" : "is-nfc";
+      return (
+        '<span class="lr-tl-chip ' + cls + '">' +
+          '<strong>' + escapeHtml(ev.code) + '</strong> ' +
+          '<span>' + escapeHtml(formatShortClock(ev.ts)) + '</span>' +
+        '</span>'
+      );
+    }).join("");
+    return (
+      '<div class="lr-timeline">' +
+        '<span class="lr-timeline-label">Recent timeline (newest first)</span>' +
+        '<div class="lr-timeline-chips">' + chips + '</div>' +
+      '</div>'
+    );
+  }
+
   function renderLaneCard(laneId, lane) {
     var recent = lane.recent_90m || { fc: 0, nfc: 0, total: 0, fc_pct: 0, nfc_pct: 0 };
     var today = lane.today || { fc: 0, nfc: 0, total: 0, fc_pct: 0, nfc_pct: 0 };
@@ -107,6 +160,11 @@
             '<div><span>Last 90 mins</span><strong>' + recent.nfc + ' ' + escapeHtml(lane.nfcCode) + ' · ' + recent.fc + ' ' + escapeHtml(lane.fcCode) + '</strong></div>' +
             '<div><span>Today total</span><strong>' + today.nfc + ' ' + escapeHtml(lane.nfcCode) + ' · ' + today.fc + ' ' + escapeHtml(lane.fcCode) + '</strong></div>' +
           '</div>' +
+          '<div class="lr-breakdown-grid lr-breakdown-times">' +
+            '<div><span>Last No Check (' + escapeHtml(lane.nfcCode) + ')</span>' + renderLastSeen(lane.last_nfc_ts, "lr-last-nfc") + '</div>' +
+            '<div><span>Last Fuel Check (' + escapeHtml(lane.fcCode) + ')</span>' + renderLastSeen(lane.last_fc_ts, "lr-last-fc") + '</div>' +
+          '</div>' +
+          renderTimelineHtml(lane.recent_log) +
         '</details>' +
 
         '<div class="lr-actions">' +

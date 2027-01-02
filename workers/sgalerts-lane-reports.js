@@ -76,12 +76,20 @@ function summarize(reports, nowMs, dateKey, syncMeta = null, includeInternal = f
     let todayFc = 0, todayNfc = 0;
     let recentFc = 0, recentNfc = 0;
     let latest = null;
+    let lastFcTs = null;
+    let lastNfcTs = null;
+    const laneEvents = [];
 
     for (const item of reports) {
       const spec = VALID_CODES[item.code];
       if (!spec || spec.lane !== laneId) continue;
-      if (spec.status === "fc") todayFc++;
-      else todayNfc++;
+      if (spec.status === "fc") {
+        todayFc++;
+        if (!lastFcTs || item.ts > lastFcTs) lastFcTs = item.ts;
+      } else {
+        todayNfc++;
+        if (!lastNfcTs || item.ts > lastNfcTs) lastNfcTs = item.ts;
+      }
       if (item.ts >= cutoff) {
         if (spec.status === "fc") recentFc++;
         else recentNfc++;
@@ -89,7 +97,10 @@ function summarize(reports, nowMs, dateKey, syncMeta = null, includeInternal = f
       if (!latest || item.ts > latest.ts) {
         latest = { code: item.code, status: spec.status, ts: item.ts };
       }
+      laneEvents.push({ code: item.code, status: spec.status, ts: item.ts });
     }
+
+    laneEvents.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
 
     const todayTotal = todayFc + todayNfc;
     const recentTotal = recentFc + recentNfc;
@@ -110,6 +121,9 @@ function summarize(reports, nowMs, dateKey, syncMeta = null, includeInternal = f
         nfc_pct: recentTotal ? Math.round((recentNfc / recentTotal) * 100) : 0,
       },
       latest,
+      last_fc_ts: lastFcTs,
+      last_nfc_ts: lastNfcTs,
+      recent_log: laneEvents.slice(0, 8),
     };
   }
 
